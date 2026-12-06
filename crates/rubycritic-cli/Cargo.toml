@@ -1,0 +1,20 @@
+[package]
+name = "rubycritic-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+description = "rubycritic-rs: the rubycritic command, RubyCritic 5.0.0's quality report for Ruby code"
+readme = "README.md"
+keywords = ["ruby", "rubycritic", "code-quality", "static-analysis", "cli"]
+categories = ["development-tools", "command-line-utilities"]
+
+[[bin]]
+name = "rubycritic"
+path = "src/main.rs"
+
+[dependencies]
+rubycritic-core = { version = "0.1.0", path = "../rubycritic-core" }

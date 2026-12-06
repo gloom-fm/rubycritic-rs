@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo clippy --all-targets --workspace --locked -- -D warnings
+      - run: cargo test --workspace --locked
+
+  gem:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["3.3", "3.4", "4.0"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      # Installing the gem builds both binaries with Cargo.
+      - run: gem build rubycritic-rs.gemspec
+      - run: gem install --local --no-document rubycritic-rs-*.gem
+      - run: rubycritic --help
+      - run: ruby -e 'require "rubycritic/binary"; puts RubyCritic::Binary.path("rubycritic-lsp")'

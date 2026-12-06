@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs the native rubycritic-lsp binary (see RubyCritic::Binary.path), the
+# language server described in docs/neovim.md.
+
+require_relative '../lib/rubycritic/binary'
+
+exec(RubyCritic::Binary.path('rubycritic-lsp'), *ARGV)

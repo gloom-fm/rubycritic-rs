@@ -1,0 +1,8 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Runs the native rubycritic binary (see RubyCritic::Binary.path).
+
+require_relative '../lib/rubycritic/binary'
+
+exec(RubyCritic::Binary.path, *ARGV)

@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/rubycritic-core", "crates/rubycritic-cli", "crates/rubycritic-lsp"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88" # reek-core's minimum (encoding_rs 0.8.44 requires 1.88)
+license = "MIT"
+authors = ["Eric Burns"]
+homepage = "https://gloom.fm"
+repository = "https://github.com/gloom-fm/rubycritic-rs"
+
+[workspace.dependencies]
+# The engine crates, from their repositories until they are published to
+# crates.io; `cargo publish` uses the version. .cargo/config.toml (ignored by
+# git) can patch them to local checkouts, see CONTRIBUTING.md. All three pin
+# ruby-prism = "=2.1.0", so they share one Prism.
+flay-core = { version = "0.1.0", git = "https://github.com/gloom-fm/flay-rs" }
+flog-core = { version = "0.1.0", git = "https://github.com/gloom-fm/flog-rs" }
+reek-core = { version = "0.1.0", git = "https://github.com/gloom-fm/reek-rs" }
+
+[profile.release]
+lto = true
+codegen-units = 1

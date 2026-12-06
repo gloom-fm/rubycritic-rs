@@ -1,0 +1,22 @@
+/target/
+/tmp/
+/vendor/
+/pkg/
+*.gem
+Gemfile.lock
+/.bundle/
+/.cargo/config.toml
+/ext/rubycritic/Makefile
+/ext/rubycritic/target
+/parity/vendor/
+/parity/Gemfile.lock
+/parity/.bundle/
+# Written by the Rust tests.
+/test/samples/report.json
+/test/samples/lint.txt
+/test/samples/overview.html
+/test/samples/code_index.html
+/test/samples/smells_index.html
+/test/samples/simple_cov_index.html
+/test/samples/test
+/test/samples/assets
