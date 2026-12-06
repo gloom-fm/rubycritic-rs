@@ -5,7 +5,7 @@ require_relative 'lib/rubycritic/version'
 Gem::Specification.new do |spec|
   spec.name = 'rubycritic-rs'
   spec.version = RubyCritic::VERSION
-  spec.summary = "RubyCritic #{RubyCritic::VERSION}'s Ruby code quality report, computed in Rust"
+  spec.summary = "RubyCritic #{RubyCritic::RUBYCRITIC_COMPAT}'s Ruby code quality report, computed in Rust"
   spec.description = <<~TEXT
     A port of RubyCritic to Rust: the rubycritic command and the rubycritic-lsp
     language server, built on the flay-rs, flog-rs and reek-rs engines.
