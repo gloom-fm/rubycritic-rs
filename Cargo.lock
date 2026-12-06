@@ -169,7 +169,8 @@ checksum = "f35b0b9b788e7109a8eb0607f5c8a13495edee3ef8e246f60f0664a7cd25b277"
 [[package]]
 name = "flay-core"
 version = "0.1.0"
-source = "git+https://github.com/gloom-fm/flay-rs#5ad4871e8fe2c30e78757a03c0f1b8c8b51c6816"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90fd4caac8b18e1c3a3ba82bd1af33871835f58857bc2c8a33d785a8018b61dd"
 dependencies = [
  "crc32fast",
  "indexmap",
@@ -181,7 +182,8 @@ dependencies = [
 [[package]]
 name = "flog-core"
 version = "0.1.0"
-source = "git+https://github.com/gloom-fm/flog-rs#7d7f4c9984914cae8aa342bc7c07fdb947a792bf"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7fd5077f92bb33d2faf854a9aca29226b1eaf48e9a1fb59f9b574c1f0ae927d"
 dependencies = [
  "indexmap",
  "ruby-prism",
@@ -414,7 +416,8 @@ dependencies = [
 [[package]]
 name = "reek-core"
 version = "0.1.0"
-source = "git+https://github.com/gloom-fm/reek-rs#03c4af438f0bbaff5714f6137824583c195e6e8d"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1be4262584296b0ac84f12a840af8fdfa8d59342128881e4680a11517a586011"
 dependencies = [
  "encoding_rs",
  "indexmap",

@@ -22,24 +22,21 @@ A change in what `rubycritic` prints or writes should either keep
 
 ## Building against engine checkouts
 
-`cargo` gets the engine crates (flay-core, flog-core, reek-core) from their
-GitHub repositories. To build against changes in checkouts next to this one,
-create `.cargo/config.toml` (ignored by git):
+`cargo` gets the engine crates (flay-core, flog-core, reek-core) from
+crates.io. To build against changes in checkouts next to this one, create
+`.cargo/config.toml` (ignored by git):
 
 ```toml
-[patch."https://github.com/gloom-fm/flay-rs"]
+[patch.crates-io]
 flay-core = { path = "../flay-rs/crates/flay-core" }
-
-[patch."https://github.com/gloom-fm/flog-rs"]
 flog-core = { path = "../flog-rs/crates/flog-core" }
-
-[patch."https://github.com/gloom-fm/reek-rs"]
 reek-core = { path = "../reek-rs/crates/reek-core" }
 ```
 
-`Cargo.lock` then names the checkouts instead of the repositories. Don't
-commit it that way: CI and the gem build with `--locked` and no patch. Once
-the engine changes are pushed, remove the file and run
+`Cargo.lock` then names the checkouts instead of crates.io. Don't commit it
+that way: CI and the gem build with `--locked` and no patch. Once the engine
+changes are published to crates.io, raise the versions in `Cargo.toml`'s
+`[workspace.dependencies]` if needed, remove the file and run
 `cargo update -p flay-core -p flog-core -p reek-core`.
 
 ## Reporting a bug
