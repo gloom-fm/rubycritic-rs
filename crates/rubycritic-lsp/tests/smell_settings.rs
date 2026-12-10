@@ -85,10 +85,6 @@ fn an_unknown_smell_name_in_rubycritic_yml_fails_initialize() {
 #[test]
 fn an_engine_setting_changes_the_diagnostics() {
     let workspace = TempDir::new("smell-settings-engine");
-    // `.rubycritic.yml`'s `MaxStatements` setting turns a long statement
-    // list into a `TooManyStatements` diagnostic, and the buffer's text
-    // alone decides the diagnostics, so a shorter version in the buffer
-    // drops the smell before the file is saved.
     std::fs::write(
         workspace.path.join(".rubycritic.yml"),
         "Reek/TooManyStatements:\n  MaxStatements: 2\n",

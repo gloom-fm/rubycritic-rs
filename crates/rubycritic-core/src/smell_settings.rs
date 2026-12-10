@@ -20,20 +20,8 @@
 //! A smell's name is `<Analyser>/<smell_type>`; the analyser's name alone
 //! covers all of its smells. The Ruby RubyCritic has none of these keys.
 //!
-//! Alongside `Enabled` and `Exclude`, a name takes the settings of the
-//! smells it covers, with the same capitalized style
-//! (`docs/engine-settings.md`):
-//!
-//! ```yaml
-//! Flay:
-//!   Mass: 20
-//!
-//! Flog/HighComplexity:
-//!   Score: 30
-//!
-//! Reek/TooManyStatements:
-//!   MaxStatements: 10
-//! ```
+//! A name also takes the engine settings of the smells it covers, such as
+//! `Reek/TooManyStatements: MaxStatements` (`docs/engine-settings.md`).
 
 use indexmap::IndexMap;
 use reek_core::detectors::DETECTORS;
@@ -70,7 +58,6 @@ pub struct SmellSettings {
     all_smells_exclude: Vec<String>,
     /// The settings under each smell's or analyser's name, by that name.
     smells: IndexMap<String, SmellSetting>,
-    /// What the names set in the engines themselves.
     engines: EngineSettings,
 }
 
@@ -78,12 +65,9 @@ pub struct SmellSettings {
 /// names.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct EngineSettings {
-    /// `Flay: Mass` and `Flay: Fuzzy`.
     flay: FlaySettings,
-    /// `Flog/HighComplexity: Score` and `Flog/VeryHighComplexity: Score`.
     flog: FlogSettings,
-    /// The `Reek/<Detector>` settings by detector, in Reek's own key names,
-    /// as a directive merged over what `.reek.yml` gives each file.
+    /// Reek's own key names, merged over what `.reek.yml` gives each file.
     reek: Directive,
 }
 
@@ -92,7 +76,6 @@ pub struct EngineSettings {
 pub struct FlaySettings {
     /// `Flay: Mass`, which is Flay's `mass_threshold`.
     pub mass: Option<u64>,
-    /// `Flay: Fuzzy`.
     pub fuzzy: Option<i64>,
 }
 
@@ -172,12 +155,12 @@ impl SmellSettings {
 }
 
 impl EngineSettings {
-    /// `Flay: Mass` and `Flay: Fuzzy`.
     pub fn flay(&self) -> FlaySettings {
         self.flay
     }
 
-    /// The scores a Flog method's rounded score is compared against.
+    /// The Flog scores, high and very high, a method's rounded score is
+    /// compared against.
     pub fn flog(&self) -> (i64, i64) {
         (
             self.flog.high_score.unwrap_or(DEFAULT_HIGH_COMPLEXITY_SCORE),
@@ -277,8 +260,6 @@ fn parse_smell_setting(
     Ok(setting)
 }
 
-/// The keys a name's section takes: `Enabled` and `Exclude`, then the
-/// engine settings it takes.
 fn known_keys_of(name: &str) -> Vec<String> {
     let mut known = vec![ENABLED.to_string(), EXCLUDE.to_string()];
     known.extend(engine_options(name).into_iter().map(|(pascal, _)| pascal));
@@ -348,25 +329,28 @@ fn parse_engine_option(
     Ok(true)
 }
 
-/// A whole number for an engine setting: a `Value::Int`, or a `Value::Float`
-/// with no fraction, which a `16.0` in the file is.
-fn whole_number(value: &Value) -> Option<i64> {
-    const I64_BOUNDS: f64 = 9.007199254740992e15;
-    match value {
+/// A whole engine setting: a `Value::Int`, or a `Value::Float` with no
+/// fraction, as a `16.0` in the file is. A float only names an exact
+/// integer up to 2^53, so a larger one stays a float and is refused.
+fn whole(name: &str, key: &str, value: &Value, filename: &str) -> Result<i64> {
+    /// The largest integer an f64 represents exactly.
+    const F64_EXACT_INTEGER: f64 = 9.007199254740992e15; // 2^53
+    let number = match value {
         Value::Int(number) => Some(*number),
-        Value::Float(number) if number.is_finite() && number.fract() == 0.0 && number.abs() <= I64_BOUNDS => {
+        Value::Float(number)
+            if number.is_finite() && number.fract() == 0.0 && number.abs() <= F64_EXACT_INTEGER =>
+        {
             Some(*number as i64)
         }
         _ => None,
-    }
+    };
+    number.ok_or_else(|| not_a_whole_number(name, key, value, filename))
 }
 
-/// A `Reek/<Detector>` option's value, kept the way Reek keeps it from
-/// `.reek.yml`, by the type of Reek's own default for it: a whole number
-/// where the default is an Integer (so `5.0` is 5), true or false where it
-/// is a Bool, and an Array of Strings where it is an Array, whose `/.../`
-/// entries in `Accept` and `Reject` become patterns. Any other option is
-/// the file's own. Errors name the key as `.rubycritic.yml` spells it.
+/// A `Reek/<Detector>` option's value. The type each option must hold
+/// comes from Reek's own default for it, so the two stay in step: a whole
+/// number where the default is an Integer, `true` or `false` where it is a
+/// Bool, Strings where it is an Array.
 fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filename: &str) -> Result<Value> {
     let smell_type = name.strip_prefix("Reek/").expect("a Reek detector's name");
     let Some(default) = reek_core::detectors::find(smell_type).map(|detector| detector.default_config()) else {
@@ -383,9 +367,9 @@ fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filen
         },
         Some(Value::Array(_)) => {
             let items = array_of_strings(name, file_key, value, filename)?;
-            // `ConfigurationConverter#convert_detector` wraps `accept`,
-            // `reject` and `exclude` this way; `exclude` is the smell
-            // setting's own, so only the two here.
+            // Only these two options hold patterns. Reek's own `exclude`
+            // names contexts, not files, and stays in `.reek.yml`: the
+            // `Exclude` here is the smell setting's list of file globs.
             let as_patterns = matches!(key, "accept" | "reject");
             let converted = items
                 .iter()
@@ -397,7 +381,6 @@ fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filen
     }
 }
 
-/// An Array of Strings, for the options Reek lists names in.
 fn array_of_strings(name: &str, key: &str, value: &Value, filename: &str) -> Result<Vec<String>> {
     let wrong_type = || {
         argument_error(format!("{name}: {key} in {filename} must be an Array of Strings, not {}", value.inspect()))
@@ -416,8 +399,7 @@ fn array_of_strings(name: &str, key: &str, value: &Value, filename: &str) -> Res
 
 /// `ConfigurationConverter#convert_detector`: a string between slashes
 /// becomes a pattern, and one that does not compile raises Reek's
-/// `RegexpError`. Any other string stays itself, which Reek compiles when
-/// it matches.
+/// `RegexpError`.
 fn pattern(text: &str, filename: &str) -> Result<Value> {
     if !(text.len() >= 2 && text.starts_with('/') && text.ends_with('/')) {
         return Ok(Value::Str(text.to_string()));
@@ -427,12 +409,6 @@ fn pattern(text: &str, filename: &str) -> Result<Value> {
         Ok(regexp) => Ok(Value::Regexp(regexp)),
         Err(message) => Err(Error::exception("RegexpError", format!("{message}: /{source}/ (in {filename})"))),
     }
-}
-
-/// A `Value::Int`, or a whole `Value::Float`, since the engines take their
-/// thresholds as Integers.
-fn whole(name: &str, key: &str, value: &Value, filename: &str) -> Result<i64> {
-    whole_number(value).ok_or_else(|| not_a_whole_number(name, key, value, filename))
 }
 
 fn not_a_whole_number(name: &str, key: &str, value: &Value, filename: &str) -> Error {
@@ -488,7 +464,7 @@ fn unknown_key_error(name: &str, key: &str, known_keys: &[String], filename: &st
     ))
 }
 
-/// The keys listed the way [`unknown_key_error`]'s message does: `a or b`,
+/// The keys listed as [`unknown_key_error`] words its "expected": `a or b`,
 /// and `a, b, or c` for three and more.
 fn join_or(items: &[String]) -> String {
     match items {

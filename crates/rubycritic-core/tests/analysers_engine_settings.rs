@@ -1,8 +1,9 @@
 //! The engine settings in `.rubycritic.yml` changing what the analysers
-//! find (`docs/engine-settings.md`): `Flay: Mass`, `Flog: Score` and the
-//! `Reek/<Detector>` options. The tests run from the project directory,
-//! whose `.reek.yml` (unused here) excludes
-//! `test/samples/reek/excluded.rb`.
+//! find: `Flay: Mass`, `Flog: Score` and the `Reek/<Detector>` options
+//! (`docs/engine-settings.md`). The Flay and Flog tests run from the
+//! project directory on its samples; the Reek ones from a temporary
+//! directory, so no `.reek.yml` is loaded and the settings are the only
+//! ones the detector sees.
 
 mod analysers_common;
 
@@ -16,8 +17,6 @@ use rubycritic_core::core::{Analyser, AnalysedModule, AnalysedModulesCollection,
 use rubycritic_core::disabled_smells;
 
 /// The settings as the text of a `.rubycritic.yml` in a temporary file.
-/// The file lives in a directory that is removed when the `Configuration`
-/// is dropped from the caller's scope, so it is read before that.
 fn configuration_from(smell_keys: &str) -> Result<Configuration, rubycritic_core::error::Error> {
     let directory = TempDir::new("engine-settings");
     let filename = directory.path.join(".rubycritic.yml");

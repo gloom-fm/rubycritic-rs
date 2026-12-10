@@ -13,17 +13,15 @@ use crate::smell_settings::SmellSettings;
 
 /// `Reek.configuration`, with the excluded paths `Dir[]` expands when the
 /// configuration loads, and the `Reek/<Detector>` options of
-/// `.rubycritic.yml`, which win over the file's options per option.
+/// `.rubycritic.yml` merged over each file's per option.
 pub struct ReekConfiguration {
     configuration: AppConfiguration,
-    /// The `Reek/<Detector>` options of `.rubycritic.yml`, by detector.
     overlay: Directive,
     excluded_paths: Vec<String>,
 }
 
 impl ReekConfiguration {
-    /// `Reek.configuration`: loads `.reek.yml`, with the `Reek/<Detector>`
-    /// options of `.rubycritic.yml` kept beside it.
+    /// `Reek.configuration`: loads `.reek.yml`.
     pub fn load(smell_settings: &SmellSettings) -> Result<Self> {
         let configuration = AppConfiguration::from_default_path()
             .map_err(|error| Error::exception(error.class, error.message))?;
@@ -39,8 +37,7 @@ impl ReekConfiguration {
     }
 
     /// The detector options for `path`: `.reek.yml`'s, with the
-    /// `Reek/<Detector>` options of `.rubycritic.yml` merged into
-    /// each detector's options.
+    /// `Reek/<Detector>` options of `.rubycritic.yml` merged in.
     fn directive(&self, path: &str) -> Result<Directive> {
         let mut directive = self
             .configuration
@@ -55,7 +52,9 @@ impl ReekConfiguration {
         Ok(directive)
     }
 
-    /// `Reek.new(pathname).smells`. Reek's errors are not rescued.
+    /// `Reek.new(pathname).smells`. Reek's errors are not rescued. Reads the
+    /// file itself rather than calling `examine_file`, which resolves the
+    /// directive on its own and so would drop `.rubycritic.yml`'s options.
     pub fn smells(&self, path: &str) -> Result<Vec<SmellWarning>> {
         let directive = self.directive(path)?;
         let source = std::fs::read(path).map_err(|error| {
