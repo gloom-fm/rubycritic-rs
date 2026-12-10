@@ -30,12 +30,12 @@ pub struct BufferAnalyser {
 }
 
 impl BufferAnalyser {
-    /// Loads `.reek.yml` from the current directory, as
+    /// Loads `.reek.yml` and `.rubycritic.yml`'s Reek options, as
     /// `ReekConfiguration::load` does.
     pub fn new(configuration: &Configuration) -> Result<Self> {
         Ok(BufferAnalyser {
             flog: Flog::new(configuration)?,
-            reek_configuration: ReekConfiguration::load()?,
+            reek_configuration: ReekConfiguration::load(&configuration.smell_settings)?,
             smell_settings: configuration.smell_settings.clone(),
         })
     }

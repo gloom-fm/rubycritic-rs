@@ -4,7 +4,7 @@
 
 mod analysers_common;
 
-use analysers_common::{lock_process_state, project_path, WorkingDirectory};
+use analysers_common::{configuration, lock_process_state, project_path, WorkingDirectory};
 use rubycritic_core::analysers::reek_smells::ReekSmells;
 use rubycritic_core::core::{AnalysedModule, AnalysedModulesCollection};
 
@@ -15,7 +15,7 @@ fn analyse_smelly_and_excluded_files() -> AnalysedModulesCollection {
     let mut analysed_modules = AnalysedModulesCollection {
         modules: vec![AnalysedModule::new("test/samples/reek/smelly.rb"), AnalysedModule::new("test/samples/reek/excluded.rb")],
     };
-    ReekSmells::new(&analysed_modules).unwrap().run(&mut analysed_modules).unwrap();
+    ReekSmells::new(&analysed_modules, &configuration()).unwrap().run(&mut analysed_modules).unwrap();
     analysed_modules
 }
 

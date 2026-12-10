@@ -96,4 +96,7 @@ Did you mean?  Flog/HighComplexity
 
 `.reek.yml` (`exclude_paths`, `detectors.<Name>.enabled`,
 `detectors.<Name>.exclude`, `directories`) and `# :reek:<Name>` comments
-still work as before, alongside these settings.
+still work as before, alongside these settings. A name also takes the
+settings of the smells it covers, `Flay: Mass`, `Flog: Score` and the
+`Reek/<Detector>` options:
+[engine settings](engine-settings.md).

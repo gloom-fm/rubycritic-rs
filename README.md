@@ -61,7 +61,7 @@ rubycritic [options] [PATHS...]
 rubycritic --help
 ```
 
-Smells can also be turned off by name in `.rubycritic.yml` and with `# rubycritic:disable` comments (`docs/turning-smells-off.md`).
+Smells can also be turned off by name in `.rubycritic.yml` and with `# rubycritic:disable` comments (`docs/turning-smells-off.md`), and the engines tuned — `Flay: Mass`, `Flog: Score`, `Reek/TooManyStatements: MaxStatements` (`docs/engine-settings.md`).
 
 ## Rake task
 

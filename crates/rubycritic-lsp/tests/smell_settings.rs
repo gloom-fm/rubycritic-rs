@@ -82,6 +82,67 @@ fn an_unknown_smell_name_in_rubycritic_yml_fails_initialize() {
     assert!(!status.success());
 }
 
+#[test]
+fn an_engine_setting_changes_the_diagnostics() {
+    let workspace = TempDir::new("smell-settings-engine");
+    // `.rubycritic.yml`'s `MaxStatements` setting turns a long statement
+    // list into a `TooManyStatements` diagnostic, and the buffer's text
+    // alone decides the diagnostics, so a shorter version in the buffer
+    // drops the smell before the file is saved.
+    std::fs::write(
+        workspace.path.join(".rubycritic.yml"),
+        "Reek/TooManyStatements:\n  MaxStatements: 2\n",
+    )
+    .unwrap();
+    std::fs::write(workspace.path.join("long.rb"), LONG_WITH_MANY_STATEMENTS).unwrap();
+    let long = uri(&workspace.path.join("long.rb"));
+
+    let mut client = Client::start(&workspace.path, false);
+    open(&mut client, &long, LONG_WITH_MANY_STATEMENTS);
+    client.rating_lens_title(&long);
+    assert!(codes(&client.take_published_diagnostics(), &long).contains(&"TooManyStatements".to_string()));
+
+    // The buffer's text alone decides the diagnostics, so a shorter
+    // version in the buffer drops the smell before the file is saved.
+    change(&mut client, &long, 2, LONG_WITH_FEW_STATEMENTS);
+    client.rating_lens_title(&long);
+    assert!(!codes(&client.take_published_diagnostics(), &long).contains(&"TooManyStatements".to_string()));
+
+    assert!(client.shutdown().success());
+}
+
+#[test]
+fn an_unknown_engine_option_fails_initialize() {
+    let workspace = TempDir::new("smell-settings-engine-unknown");
+    std::fs::write(workspace.path.join(".rubycritic.yml"), "Reek/TooManyStatements:\n  MaxStatementss: 2\n").unwrap();
+
+    let (message, status) = Client::initialize_error(&workspace.path);
+    assert!(message.contains("Unknown key \"MaxStatementss\" under Reek/TooManyStatements"), "{message}");
+    assert!(!status.success());
+}
+
+/// A `TooManyStatements` under `MaxStatements: 2`, six statements.
+const LONG_WITH_MANY_STATEMENTS: &str = "\
+class Counter
+  def total(values)
+    total = 0
+    values.each { |value| total += value }
+    values.each { |value| total += value if value.odd? }
+    values.each { |value| total += value if value.even? }
+    total > 100
+  end
+end
+";
+
+/// The method with two statements, which no `MaxStatements` reports.
+const LONG_WITH_FEW_STATEMENTS: &str = "\
+class Counter
+  def total(values)
+    values.sum > 100
+  end
+end
+";
+
 fn open(client: &mut Client, uri: &Uri, text: &str) {
     let text_document =
         TextDocumentItem { uri: uri.clone(), language_id: "ruby".to_string(), version: 1, text: text.to_string() };

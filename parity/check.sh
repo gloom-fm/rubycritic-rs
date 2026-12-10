@@ -9,6 +9,9 @@
 # tmp/rubycritic. ARGS are split on spaces. The smell_settings fixture is
 # not listed: RubyCritic ignores `.rubycritic.yml`'s smell
 # keys and `# rubycritic:disable` comments, so its outputs differ on purpose.
+# The engine_settings fixture's `.rubycritic.yml` also holds keys RubyCritic
+# ignores (`Flay: Mass`, `Flog: Score`), mirrored by the `.reek.yml` it does
+# read, so its outputs must match.
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"
 pattern="${1:-}"
@@ -90,6 +93,8 @@ branches||-b main -f console
 branches||-m -f console
 branches||-m feature -f lint
 branches||--mode-ci=feature --no-browser
+engine_settings||-f console
+engine_settings||-f json
 '
 
 failed=0

@@ -247,3 +247,30 @@ Flog:
     - "lib/flog/smelly.rb"
 YAML
 commit "$dir" "2024-07-01T10:00:00+0000" "Turn smells off"
+
+# engine_settings: `.rubycritic.yml` setting what the engines do, which
+# RubyCritic ignores: `Reek/TooManyStatements: MaxStatements` and the Flog
+# and Flay entries, at defaults. The oracle gets the same Reek setting
+# through the `.reek.yml` the fixture also carries, so the Reek smells
+# must match, and they are only there because of it: `long.rb`'s method
+# holds fewer statements than the default `max_statements` (5), so a
+# setting left out of either side does not smell. The Flog and Flay keys
+# are present but inert on both sides. parity/check.sh runs this fixture.
+dir="$out/engine_settings"
+new_repository "$dir"
+mkdir -p "$dir/lib/flog" "$dir/lib/reek"
+cp "$files/flog/complex.rb" "$dir/lib/flog/"
+cp "$files/reek/smelly.rb" "$dir/lib/reek/"
+printf 'class Long\n  def long(a)\n    b = a\n    c = b\n    d = c\n    e = d\n  end\nend\n' >"$dir/lib/reek/long.rb"
+cat >"$dir/.rubycritic.yml" <<'YAML'
+Flay:
+  Mass: 16
+Flog/HighComplexity:
+  Score: 25
+Flog/VeryHighComplexity:
+  Score: 60
+Reek/TooManyStatements:
+  MaxStatements: 2
+YAML
+printf 'detectors:\n  TooManyStatements:\n    max_statements: 2\n' >"$dir/.reek.yml"
+commit "$dir" "2024-07-02T10:00:00+0000" "Set engine settings"

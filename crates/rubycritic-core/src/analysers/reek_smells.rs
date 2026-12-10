@@ -4,6 +4,7 @@ use reek_core::detectors::SmellWarning;
 
 use super::helpers::reek::ReekConfiguration;
 use super::{end_progress, print_progress};
+use crate::configuration::Configuration;
 use crate::core::{Analyser, AnalysedModulesCollection, Location, Smell, SmellStatus};
 use crate::error::Result;
 
@@ -16,11 +17,11 @@ pub struct ReekSmells {
 }
 
 impl ReekSmells {
-    pub fn new(analysed_modules: &AnalysedModulesCollection) -> Result<Self> {
+    pub fn new(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<Self> {
         if analysed_modules.modules.is_empty() {
             return Ok(ReekSmells { configuration: None, module_indexes: Vec::new() });
         }
-        let reek_configuration = ReekConfiguration::load()?;
+        let reek_configuration = ReekConfiguration::load(&configuration.smell_settings)?;
         let module_indexes = analysed_modules
             .iter()
             .enumerate()

@@ -3,7 +3,9 @@
 
 use std::path::Path;
 
-use flog_core::{handle_syntax_error, score_file, score_source, FileOutcome, FileResult, FlogException, SyntaxErrorException};
+use flog_core::{
+    handle_syntax_error, score_file, score_source, FileOutcome, FileResult, FlogException, SyntaxErrorException,
+};
 
 use crate::configuration::Configuration;
 use crate::error::{Error, Result};
@@ -15,11 +17,30 @@ const SYNTAX_ERROR_CLASS: &str = "FlogRs::SyntaxError";
 pub struct Flog {
     flog: flog_core::Flog,
     ruby_version: String,
+    /// The scores a method's rounded score is compared against.
+    high_score: i64,
+    very_high_score: i64,
 }
 
 impl Flog {
     pub fn new(configuration: &Configuration) -> Result<Self> {
-        Ok(Flog { flog: flog_core::Flog::new(), ruby_version: configuration.ruby_version.clone() })
+        let (high_score, very_high_score) = configuration.smell_settings.engines().flog();
+        Ok(Flog {
+            flog: flog_core::Flog::new(),
+            ruby_version: configuration.ruby_version.clone(),
+            high_score,
+            very_high_score,
+        })
+    }
+
+    /// The score at which a method becomes a `HighComplexity` smell.
+    pub fn high_score(&self) -> i64 {
+        self.high_score
+    }
+
+    /// The score at which it becomes a `VeryHighComplexity` one.
+    pub fn very_high_score(&self) -> i64 {
+        self.very_high_score
     }
 
     pub fn reset(&mut self) {

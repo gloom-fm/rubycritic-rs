@@ -20,10 +20,10 @@ use flay_core::process::{
     handler_for, parse_files, process_sexp_message, skip_reason, skip_warnings, unknown_file_type_warning, Handler,
     SkipReason, PROCESS_FUZZY_MESSAGE,
 };
-use flay_core::{Flay, ParsedFile, ProcessOptions, DEFAULT_MASS};
+use flay_core::{Flay, ParsedFile};
 
 use crate::analysers::flay_smells::duplications;
-use crate::analysers::helpers::flay::DEFAULT_IGNORE;
+use crate::analysers::helpers::flay::{flay_options, DEFAULT_IGNORE};
 use crate::analysers::{source_locator_options, source_locator_without_excluded_files};
 use crate::configuration::Configuration;
 use crate::core::Smell;
@@ -172,7 +172,7 @@ impl WorkspaceFlay {
     /// file's smells and duplication as `FlaySmells#run` does.
     fn analyse(&self) -> HashMap<String, FlayResult> {
         let mut flay = Flay::new();
-        let options = ProcessOptions { mass_threshold: DEFAULT_MASS, fuzzy: None };
+        let options = flay_options(&self.smell_settings);
         for parsed_file in self.parsed_files.iter().filter_map(|(_, parsed_file)| parsed_file.clone()) {
             flay.process_parsed(parsed_file, options);
         }
