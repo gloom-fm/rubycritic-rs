@@ -30,6 +30,11 @@ rating. Comments are read from the buffer each time it changes, so a
 `# rubycritic:disable` takes effect before the file is saved. A file
 `AllSmells: Exclude` lists gets no diagnostics or rating.
 
+The engine settings `.rubycritic.yml` sets ([Engine
+settings](engine-settings.md)) reach the server's analyses as they reach
+`rubycritic`'s: a `Flay: Mass`, `Flog: Score` or `Reek/<Detector>` setting
+changes the diagnostics and the rating from the next analysis on.
+
 An unknown smell name, unknown key or value of the wrong type in
 `.rubycritic.yml` fails `initialize`, so the server does not start; restart it
 after fixing the file. An unknown name in a buffer's comment is shown as an

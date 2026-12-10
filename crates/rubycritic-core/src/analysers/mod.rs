@@ -39,7 +39,7 @@ pub fn run(paths: &[String], configuration: &mut Configuration) -> Result<Analys
     announce("flog smells");
     flog_smells.run(&mut analysed_modules)?;
 
-    let reek_smells = reek_smells::ReekSmells::new(&analysed_modules)?;
+    let reek_smells = reek_smells::ReekSmells::new(&analysed_modules, configuration)?;
     announce("reek smells");
     reek_smells.run(&mut analysed_modules)?;
 

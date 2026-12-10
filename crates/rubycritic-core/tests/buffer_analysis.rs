@@ -27,7 +27,7 @@ fn analyse_with_the_analysers(path: &str) -> AnalysedModule {
     let configuration = configuration();
     let mut analysed_modules = AnalysedModulesCollection { modules: vec![AnalysedModule::new(path)] };
     FlogSmells::new(&configuration).unwrap().run(&mut analysed_modules).unwrap();
-    ReekSmells::new(&analysed_modules).unwrap().run(&mut analysed_modules).unwrap();
+    ReekSmells::new(&analysed_modules, &configuration).unwrap().run(&mut analysed_modules).unwrap();
     Complexity::new(&configuration).unwrap().run(&mut analysed_modules).unwrap();
     analysed_modules.modules.remove(0)
 }

@@ -9,6 +9,15 @@ use flay_core::{Flay, ProcessOptions, DEFAULT_MASS};
 use crate::configuration::Configuration;
 use crate::error::{Error, Result};
 use crate::path_expander;
+use crate::smell_settings::{FlaySettings, SmellSettings};
+
+/// The options RubyCritic gives Flay: the duplication threshold and
+/// fuzziness `.rubycritic.yml` sets (`Flay: Mass` and `Flay: Fuzzy`), or
+/// Flay's defaults.
+pub fn flay_options(smell_settings: &SmellSettings) -> ProcessOptions {
+    let FlaySettings { mass, fuzzy } = smell_settings.engines().flay();
+    ProcessOptions { mass_threshold: mass.unwrap_or(DEFAULT_MASS), fuzzy }
+}
 
 /// `Flay::DEFAULT_IGNORE`.
 pub const DEFAULT_IGNORE: &str = ".flayignore";
@@ -19,7 +28,7 @@ pub fn new(paths: &[String], configuration: &Configuration) -> Result<Flay> {
         .map_err(|error| Error::io(&error, "rb_sysopen", DEFAULT_IGNORE))?;
     let mut flay = Flay::new();
     let options = ProcessFilesOptions {
-        process: ProcessOptions { mass_threshold: DEFAULT_MASS, fuzzy: None },
+        process: flay_options(&configuration.smell_settings),
         erb_plugin_loaded: false,
         filters: &[],
         verbose: false,
