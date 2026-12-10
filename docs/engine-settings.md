@@ -39,9 +39,10 @@ Reek/UncommunicativeVariableName:
   `Reek/FeatureEnvy`, takes only `Enabled` and `Exclude`. An unknown key
   stops the run, as an unknown smell name does.
 - The values: `Mass`, `Fuzzy` and `Score` are whole numbers; a Reek
-  detector's option is the same value a `.reek.yml` section takes, and a
-  value of the wrong kind stops the run with Reek's own error, as it does
-  in `.reek.yml`.
+  detector's Integer option is a whole number (`5.0` is 5), `Accept` and
+  `Reject` take the Array of names or `/.../` patterns `.reek.yml` does,
+  and any other value stops the run, as the keys of
+  [turning smells off](turning-smells-off.md) do.
 - `Flog/VeryHighComplexity: Score` may not be below
   `Flog/HighComplexity: Score`.
 - The settings apply to `rubycritic` and `rubycritic-lsp` alike, and reach

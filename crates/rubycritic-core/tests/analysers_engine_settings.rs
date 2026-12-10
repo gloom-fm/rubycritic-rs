@@ -133,7 +133,8 @@ fn the_default_reek_max_statements_fires() {
 #[test]
 fn a_reek_setting_of_the_wrong_type_stops_the_run() {
     let error = reek_smells("Reek/TooManyStatements:\n  MaxStatements: 'high'\n").unwrap_err();
-    assert!(matches!(error, rubycritic_core::error::Error::Exception { class, .. } if class == "Reek::Errors::ConfigFileError"));
+    assert!(matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError"));
+    assert!(format!("{error:?}").contains("must be a whole number"));
 }
 
 #[test]
@@ -145,5 +146,5 @@ fn an_excluded_file_stays_excluded_with_settings() {
 #[test]
 fn an_ignored_reek_setting_is_rejected() {
     let error = reek_smells("Reek/TooManyStatements:\n  maxStatements: 3\n").unwrap_err();
-    assert!(matches!(error, rubycritic_core::error::Error::Exception { class, .. } if class == "ArgumentError"));
+    assert!(matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError"));
 }

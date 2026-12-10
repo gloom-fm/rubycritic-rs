@@ -37,6 +37,8 @@
 
 use indexmap::IndexMap;
 use reek_core::detectors::DETECTORS;
+use reek_core::examiner::Directive;
+use reek_core::ruby_regexp::RubyRegexp;
 use reek_core::yaml::Value;
 
 use crate::cli::did_you_mean;
@@ -80,10 +82,9 @@ pub struct EngineSettings {
     flay: FlaySettings,
     /// `Flog/HighComplexity: Score` and `Flog/VeryHighComplexity: Score`.
     flog: FlogSettings,
-    /// The `Reek/<Detector>` settings as a `detectors` mapping: a detector
-    /// name to its options, in Reek's own key names, for
-    /// `AppConfiguration::from_file_values`.
-    reek: IndexMap<String, Value>,
+    /// The `Reek/<Detector>` settings by detector, in Reek's own key names,
+    /// as a directive merged over what `.reek.yml` gives each file.
+    reek: Directive,
 }
 
 /// Flay's duplication threshold and fuzziness.
@@ -184,10 +185,10 @@ impl EngineSettings {
         )
     }
 
-    /// The `Reek/<Detector>` settings as the value of a `detectors` key,
-    /// `None` when `.rubycritic.yml` sets no Reek option.
-    pub fn reek_detectors(&self) -> Option<Value> {
-        (!self.reek.is_empty()).then(|| Value::Hash(self.reek.clone()))
+    /// Reek's detector options from `.rubycritic.yml`, in Reek's own key
+    /// names, empty when the file sets none.
+    pub fn reek_overlay(&self) -> &Directive {
+        &self.reek
     }
 
     /// The very high threshold may not be below the high one, which would
@@ -340,9 +341,8 @@ fn parse_engine_option(
         }
         _ => {
             let smell_type = name.strip_prefix("Reek/").expect("the only names with options left");
-            let options = engines.reek.entry(smell_type.to_string()).or_insert_with(|| Value::Hash(IndexMap::new()));
-            let Value::Hash(options) = options else { unreachable!("holds the detector's options") };
-            options.insert(engine_key, value.clone());
+            let value = reek_option_value(name, key, &engine_key, value, filename)?;
+            engines.reek.entry(smell_type.to_string()).or_default().insert(engine_key, value);
         }
     }
     Ok(true)
@@ -358,6 +358,74 @@ fn whole_number(value: &Value) -> Option<i64> {
             Some(*number as i64)
         }
         _ => None,
+    }
+}
+
+/// A `Reek/<Detector>` option's value, kept the way Reek keeps it from
+/// `.reek.yml`, by the type of Reek's own default for it: a whole number
+/// where the default is an Integer (so `5.0` is 5), true or false where it
+/// is a Bool, and an Array of Strings where it is an Array, whose `/.../`
+/// entries in `Accept` and `Reject` become patterns. Any other option is
+/// the file's own. Errors name the key as `.rubycritic.yml` spells it.
+fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filename: &str) -> Result<Value> {
+    let smell_type = name.strip_prefix("Reek/").expect("a Reek detector's name");
+    let Some(default) = reek_core::detectors::find(smell_type).map(|detector| detector.default_config()) else {
+        return Ok(value.clone());
+    };
+    match default.get(key) {
+        Some(Value::Int(_)) => Ok(Value::Int(whole(name, file_key, value, filename)?)),
+        Some(Value::Bool(_)) => match value {
+            Value::Bool(flag) => Ok(Value::Bool(*flag)),
+            other => Err(argument_error(format!(
+                "{name}: {file_key} in {filename} must be true or false, not {}",
+                other.inspect()
+            ))),
+        },
+        Some(Value::Array(_)) => {
+            let items = array_of_strings(name, file_key, value, filename)?;
+            // `ConfigurationConverter#convert_detector` wraps `accept`,
+            // `reject` and `exclude` this way; `exclude` is the smell
+            // setting's own, so only the two here.
+            let as_patterns = matches!(key, "accept" | "reject");
+            let converted = items
+                .iter()
+                .map(|text| if as_patterns { pattern(text, filename) } else { Ok(Value::Str(text.clone())) })
+                .collect::<Result<Vec<_>>>()?;
+            Ok(Value::Array(converted))
+        }
+        _ => Ok(value.clone()),
+    }
+}
+
+/// An Array of Strings, for the options Reek lists names in.
+fn array_of_strings(name: &str, key: &str, value: &Value, filename: &str) -> Result<Vec<String>> {
+    let wrong_type = || {
+        argument_error(format!("{name}: {key} in {filename} must be an Array of Strings, not {}", value.inspect()))
+    };
+    let Value::Array(items) = value else {
+        return Err(wrong_type());
+    };
+    items
+        .iter()
+        .map(|item| match item {
+            Value::Str(text) => Ok(text.clone()),
+            _ => Err(wrong_type()),
+        })
+        .collect()
+}
+
+/// `ConfigurationConverter#convert_detector`: a string between slashes
+/// becomes a pattern, and one that does not compile raises Reek's
+/// `RegexpError`. Any other string stays itself, which Reek compiles when
+/// it matches.
+fn pattern(text: &str, filename: &str) -> Result<Value> {
+    if !(text.len() >= 2 && text.starts_with('/') && text.ends_with('/')) {
+        return Ok(Value::Str(text.to_string()));
+    }
+    let source = &text[1..text.len() - 1];
+    match RubyRegexp::new(source, "") {
+        Ok(regexp) => Ok(Value::Regexp(regexp)),
+        Err(message) => Err(Error::exception("RegexpError", format!("{message}: /{source}/ (in {filename})"))),
     }
 }
 
@@ -596,13 +664,50 @@ mod tests {
             "Reek/NestedIterators:\n  MaxAllowedNesting: 2\n  IgnoreIterators: [each_with_object]\n",
         )
         .unwrap();
-        let Some(Value::Hash(detectors)) = settings.engines().reek_detectors() else { panic!("no detectors") };
-        let Some(Value::Hash(options)) = detectors.get("NestedIterators") else { panic!("no NestedIterators") };
+        let options = settings.engines().reek_overlay().get("NestedIterators").expect("holds the detector");
         assert_eq!(options.get("max_allowed_nesting"), Some(&Value::Int(2)));
         assert_eq!(
             options.get("ignore_iterators"),
             Some(&Value::Array(vec![Value::Str("each_with_object".to_string())]))
         );
+    }
+
+    #[test]
+    fn a_reek_limit_of_the_wrong_type_raises() {
+        assert_eq!(
+            message(parse("Reek/TooManyStatements:\n  MaxStatements: 'high'\n")),
+            "Reek/TooManyStatements: MaxStatements in ./.rubycritic.yml must be a whole number, not \"high\""
+        );
+        assert_eq!(
+            message(parse("Reek/UtilityFunction:\n  PublicMethodsOnly: 'yes'\n")),
+            "Reek/UtilityFunction: PublicMethodsOnly in ./.rubycritic.yml must be true or false, not \"yes\""
+        );
+        assert_eq!(
+            message(parse("Reek/DuplicateMethodCall:\n  AllowCalls: current_user\n")),
+            "Reek/DuplicateMethodCall: AllowCalls in ./.rubycritic.yml must be an Array of Strings, not \"current_user\""
+        );
+    }
+
+    #[test]
+    fn a_whole_float_reek_limit_is_an_integer() {
+        let settings = parse("Reek/TooManyStatements:\n  MaxStatements: 5.0\n").unwrap();
+        let options = settings.engines().reek_overlay().get("TooManyStatements").unwrap();
+        assert_eq!(options.get("max_statements"), Some(&Value::Int(5)));
+    }
+
+    #[test]
+    fn an_accept_reject_list_between_slashes_is_a_pattern() {
+        let settings = parse("Reek/UncommunicativeVariableName:\n  Accept: [\"^_$\", \"/^x$/\"]\n").unwrap();
+        let options = settings.engines().reek_overlay().get("UncommunicativeVariableName").unwrap();
+        let Value::Array(items) = options.get("accept").expect("accept is set") else { panic!("not an Array") };
+        assert_eq!(items[0], Value::Str("^_$".to_string()));
+        assert!(matches!(&items[1], Value::Regexp(_)));
+    }
+
+    #[test]
+    fn an_invalid_pattern_raises() {
+        let error = parse("Reek/UncommunicativeVariableName:\n  Accept: [\"/^[a-$/\"]\n").unwrap_err();
+        assert!(matches!(error, Error::Exception { ref class, .. } if class == "RegexpError"), "{error:?}");
     }
 
     #[test]

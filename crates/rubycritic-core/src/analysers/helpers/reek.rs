@@ -13,36 +13,22 @@ use crate::smell_settings::SmellSettings;
 
 /// `Reek.configuration`, with the excluded paths `Dir[]` expands when the
 /// configuration loads, and the `Reek/<Detector>` options of
-/// `.rubycritic.yml` as a second configuration whose directives win over
-/// the file's per option.
+/// `.rubycritic.yml`, which win over the file's options per option.
 pub struct ReekConfiguration {
     configuration: AppConfiguration,
-    /// `.rubycritic.yml`'s `Reek/<Detector>` options, `None` when it sets
-    /// none.
-    settings: Option<AppConfiguration>,
+    /// The `Reek/<Detector>` options of `.rubycritic.yml`, by detector.
+    overlay: Directive,
     excluded_paths: Vec<String>,
 }
 
 impl ReekConfiguration {
-    /// `Reek.configuration`: loads `.reek.yml`, and turns the
-    /// `Reek/<Detector>` options of `.rubycritic.yml` into another
-    /// configuration.
+    /// `Reek.configuration`: loads `.reek.yml`, with the `Reek/<Detector>`
+    /// options of `.rubycritic.yml` kept beside it.
     pub fn load(smell_settings: &SmellSettings) -> Result<Self> {
         let configuration = AppConfiguration::from_default_path()
             .map_err(|error| Error::exception(error.class, error.message))?;
-        let settings = match smell_settings.engines().reek_detectors() {
-            Some(detectors) => {
-                let mut values = indexmap::IndexMap::new();
-                values.insert("detectors".to_string(), detectors);
-                Some(
-                    AppConfiguration::from_file_values(reek_core::yaml::Value::Hash(values))
-                        .map_err(|error| Error::exception(error.class, error.message))?,
-                )
-            }
-            None => None,
-        };
         let excluded_paths = configuration.exclude_paths().iter().flat_map(|path| glob(path)).collect();
-        Ok(ReekConfiguration { configuration, settings, excluded_paths })
+        Ok(ReekConfiguration { configuration, overlay: smell_settings.engines().reek_overlay().clone(), excluded_paths })
     }
 
     /// `path_excluded?(path)`: the expanded path is one of the expanded
@@ -60,15 +46,10 @@ impl ReekConfiguration {
             .configuration
             .directive_for(path)
             .map_err(|error| Error::exception(error.class, error.message))?;
-        if let Some(settings) = &self.settings {
-            let settings_directive = settings
-                .directive_for(path)
-                .map_err(|error| Error::exception(error.class, error.message))?;
-            for (name, options) in settings_directive {
-                let detector_options = directive.entry(name).or_default();
-                for (key, value) in options {
-                    detector_options.insert(key, value);
-                }
+        for (name, options) in &self.overlay {
+            let detector_options = directive.entry(name.clone()).or_default();
+            for (key, value) in options {
+                detector_options.insert(key.clone(), value.clone());
             }
         }
         Ok(directive)
