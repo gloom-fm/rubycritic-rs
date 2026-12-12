@@ -3,7 +3,7 @@
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind};
 use rubycritic_core::core::{AnalysedModule, Analyser, Smell};
 
-use crate::{diagnostics, reek_docs};
+use crate::{diagnostics, docs};
 
 /// The smells whose diagnostics are on the 0-based `line`, as Markdown:
 /// each smell's message (`Smell#to_s`, as in its diagnostic), then the
@@ -41,12 +41,12 @@ pub fn hover(analysed_module: &AnalysedModule, line: u32) -> Option<Hover> {
     })
 }
 
-/// Reek's page for a Reek smell. Flay and Flog have no page for each
-/// smell, so for their smells (and a Reek smell `reek_docs` has no page
-/// for) a link to `Smell#doc_url`.
+/// The authored page for a Reek smell. Flay and Flog have no page for each
+/// smell, and a Reek smell may not have its page written yet, so for both a
+/// link to `Smell#doc_url`.
 fn documentation(smell: &Smell) -> String {
     let page = match smell.analyser {
-        Analyser::Reek => reek_docs::page(&smell.smell_type),
+        Analyser::Reek => docs::smell_page(&smell.smell_type).map(str::to_owned),
         Analyser::Flay | Analyser::Flog => None,
     };
     page.unwrap_or_else(|| {
@@ -81,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reek_smell_shows_its_message_then_reeks_page() {
+    fn a_reek_smell_without_a_written_page_links_to_its_documentation() {
         let analysed_module = AnalysedModule {
             smells: vec![smell(
                 2,
@@ -94,10 +94,9 @@ mod tests {
 
         let value = value(hover(&analysed_module, 1).unwrap());
 
-        let page = reek_docs::page("IrresponsibleModule").unwrap();
         assert_eq!(
             value,
-            format!("- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\n{page}")
+            "- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\nDocumentation: [https://github.com/troessner/reek/blob/master/docs/Irresponsible-Module.md](https://github.com/troessner/reek/blob/master/docs/Irresponsible-Module.md)"
         );
     }
 
@@ -164,14 +163,13 @@ mod tests {
         );
         assert_eq!(sections.len(), 3);
         assert!(
-            sections[1].starts_with("# Feature Envy\n"),
+            sections[1].starts_with("Feature Envy describes"),
             "{}",
             sections[1]
         );
-        assert!(
-            sections[2].starts_with("# Utility Function\n"),
-            "{}",
-            sections[2]
+        assert_eq!(
+            sections[2],
+            "Documentation: [https://github.com/troessner/reek/blob/master/docs/Utility-Function.md](https://github.com/troessner/reek/blob/master/docs/Utility-Function.md)"
         );
     }
 
