@@ -63,15 +63,22 @@ fn a_code_action_side_comments_the_smell_and_its_diagnostics_drop() {
     assert_eq!(opened.len(), 3, "{opened:?}");
 
     // A quick fix per smell on the requested row, each appending its side
-    // comment at the row's end.
+    // comment at the row's end, and an explain action per smell carrying
+    // its remediation page for the client's `rubycritic-lsp.explain`
+    // command.
     let actions: CodeActionResponse = client
         .request::<CodeActionRequest>(code_action_params(&a, 1))
         .expect("the code actions");
-    assert_eq!(actions.len(), 2);
-    for (action, title) in std::iter::zip(&actions, DEF_ROW_TITLES) {
-        let CodeActionOrCommand::CodeAction(action) = action else {
-            panic!("not a code action: {action:?}");
-        };
+    assert_eq!(actions.len(), 4);
+    let quick_fixes: Vec<&lsp_types::CodeAction> = actions
+        .iter()
+        .filter_map(|action| match action {
+            CodeActionOrCommand::CodeAction(action) if action.edit.is_some() => Some(action),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(quick_fixes.len(), 2);
+    for (action, title) in std::iter::zip(&quick_fixes, DEF_ROW_TITLES) {
         assert_eq!(action.title, title);
         assert_eq!(action.kind, Some(CodeActionKind::QUICKFIX));
         let edits = &action
@@ -94,6 +101,31 @@ fn a_code_action_side_comments_the_smell_and_its_diagnostics_drop() {
                     .strip_suffix(" on this line")
                     .unwrap()
             )
+        );
+    }
+
+    // The explain actions carry the remediation page for the client's
+    // command to show: the smell name, then its full page.
+    let explains: Vec<&lsp_types::CodeAction> = actions
+        .iter()
+        .filter_map(|action| match action {
+            CodeActionOrCommand::CodeAction(action) if action.command.is_some() => Some(action),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(explains.len(), 2);
+    for action in &explains {
+        let command = action.command.as_ref().unwrap();
+        assert_eq!(command.command, "rubycritic-lsp.explain");
+        let arguments = command.arguments.as_ref().unwrap();
+        assert_eq!(
+            action.title,
+            format!("Explain {}", arguments[0].as_str().unwrap())
+        );
+        assert!(
+            arguments[1].as_str().unwrap().starts_with("# Fixing "),
+            "{}",
+            arguments[1].as_str().unwrap()
         );
     }
     client.take_published_diagnostics();

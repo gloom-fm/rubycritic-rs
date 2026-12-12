@@ -162,9 +162,7 @@ pub fn smell_page(smell_type: &str) -> Option<&'static str> {
 }
 
 /// The remediation page for `smell_type`. `None` for a name Reek has no
-/// detector for. Code actions will consume it when they land; hover keeps
-/// it alive in tests until then.
-#[cfg_attr(not(test), expect(dead_code))]
+/// detector for.
 pub fn remediation(smell_type: &str) -> Option<&'static str> {
     REGISTRY
         .iter()
