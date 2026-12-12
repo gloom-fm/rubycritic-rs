@@ -1,7 +1,9 @@
 //! Port of `test/lib/rubycritic/analysis_summary_test.rb`.
 
 use rubycritic_core::analysis_summary::{self, RatingSummary};
-use rubycritic_core::core::{AnalysedModule, AnalysedModulesCollection, Analyser, Rating, Smell, SmellStatus};
+use rubycritic_core::core::{
+    AnalysedModule, AnalysedModulesCollection, Analyser, Rating, Smell, SmellStatus,
+};
 
 /// A module with the rating and churn given, and as many smells as
 /// `smells_count`. Ruby stubs `rating`; here the complexity gives a cost
@@ -42,12 +44,30 @@ fn computes_the_summary_for_each_rating() {
             analysed_module(Rating::B, 5, 2),
         ],
     };
-    let none = RatingSummary { files: 0, churns: 0, smells: 0 };
+    let none = RatingSummary {
+        files: 0,
+        churns: 0,
+        smells: 0,
+    };
     assert_eq!(
         analysis_summary::generate(&analysed_modules),
         [
-            (Rating::A, RatingSummary { files: 3, churns: 9, smells: 6 }),
-            (Rating::B, RatingSummary { files: 1, churns: 5, smells: 2 }),
+            (
+                Rating::A,
+                RatingSummary {
+                    files: 3,
+                    churns: 9,
+                    smells: 6
+                }
+            ),
+            (
+                Rating::B,
+                RatingSummary {
+                    files: 1,
+                    churns: 5,
+                    smells: 2
+                }
+            ),
             (Rating::C, none),
             (Rating::D, none),
             (Rating::F, none),

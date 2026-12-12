@@ -27,7 +27,10 @@ impl Coverage {
             other => {
                 return Err(Error::exception(
                     "TypeError",
-                    format!("no implicit conversion of {} into String", other.class_name()),
+                    format!(
+                        "no implicit conversion of {} into String",
+                        other.class_name()
+                    ),
                 ))
             }
         };
@@ -40,7 +43,9 @@ impl Coverage {
                 stdout.write_all(b"\n").ok();
             }
         }
-        Ok(Coverage { result: loaded.result })
+        Ok(Coverage {
+            result: loaded.result,
+        })
     }
 
     pub fn run(&self, analysed_modules: &mut AnalysedModulesCollection) -> Result<()> {

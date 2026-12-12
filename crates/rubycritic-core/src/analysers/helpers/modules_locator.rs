@@ -6,7 +6,10 @@ use crate::ruby_file::{basename, sub_ext};
 /// without its extension, split on `_`, each part capitalized.
 pub fn first_name(pathname: &str) -> String {
     let file_name = sub_ext(basename(pathname), "");
-    ruby_split(&file_name, '_').iter().map(|part| capitalize(part)).collect()
+    ruby_split(&file_name, '_')
+        .iter()
+        .map(|part| capitalize(part))
+        .collect()
 }
 
 /// `String#split(separator)`: trailing empty fields are dropped.
@@ -22,7 +25,10 @@ fn ruby_split(text: &str, separator: char) -> Vec<&str> {
 fn capitalize(text: &str) -> String {
     let mut chars = text.chars();
     match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars.as_str().to_lowercase().chars()).collect(),
+        Some(first) => first
+            .to_uppercase()
+            .chain(chars.as_str().to_lowercase().chars())
+            .collect(),
         None => String::new(),
     }
 }

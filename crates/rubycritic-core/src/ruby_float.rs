@@ -8,7 +8,10 @@ pub use flog_core::ruby_format::float_to_s;
 /// the printed value, but `round(x * 10**n) / 10**n` with a correction
 /// for products that `x * 10**n` rounded down.
 pub fn round(number: f64, ndigits: i32) -> f64 {
-    assert!(ndigits > 0 && ndigits <= 14, "ndigits {ndigits} is outside what RubyCritic uses");
+    assert!(
+        ndigits > 0 && ndigits <= 14,
+        "ndigits {ndigits} is outside what RubyCritic uses"
+    );
     if number == 0.0 || !number.is_finite() {
         return number;
     }
@@ -38,12 +41,23 @@ fn frexp_exponent(number: f64) -> i32 {
 /// `float_round_overflow`: the number has no digits below `10**-ndigits`.
 fn float_round_overflow(ndigits: i32, binexp: i32) -> bool {
     const FLOAT_DIG: i32 = f64::DIGITS as i32 + 2;
-    ndigits >= FLOAT_DIG - if binexp > 0 { binexp / 4 } else { binexp / 3 - 1 }
+    ndigits
+        >= FLOAT_DIG
+            - if binexp > 0 {
+                binexp / 4
+            } else {
+                binexp / 3 - 1
+            }
 }
 
 /// `float_round_underflow`: the number rounds to zero.
 fn float_round_underflow(ndigits: i32, binexp: i32) -> bool {
-    ndigits < -(if binexp > 0 { binexp / 3 + 1 } else { binexp / 4 })
+    ndigits
+        < -(if binexp > 0 {
+            binexp / 3 + 1
+        } else {
+            binexp / 4
+        })
 }
 
 /// `round_half_up(x, s)`.
@@ -78,7 +92,11 @@ pub fn sum(values: impl IntoIterator<Item = f64>) -> f64 {
             continue;
         }
         if x.is_infinite() {
-            f = if f.is_infinite() && x.is_sign_negative() != f.is_sign_negative() { f64::NAN } else { x };
+            f = if f.is_infinite() && x.is_sign_negative() != f.is_sign_negative() {
+                f64::NAN
+            } else {
+                x
+            };
             continue;
         }
         if f.is_infinite() {
@@ -108,17 +126,25 @@ pub fn format_fixed(number: f64, precision: usize) -> String {
     if number.is_infinite() {
         return if number < 0.0 { "-Inf" } else { "Inf" }.to_string();
     }
-    let sign = if number.is_sign_negative() && number != 0.0 { "-" } else { "" };
+    let sign = if number.is_sign_negative() && number != 0.0 {
+        "-"
+    } else {
+        ""
+    };
     let magnitude = number.abs();
     if magnitude == 0.0 {
         return format!("{sign}{:.precision$}", 0.0);
     }
     let correctly_rounded = format!("{magnitude:.precision$}");
     let digits = match dtoa_fast_path(magnitude, precision as i32) {
-        FastPath::Digits { digits, decimal_exponent } => fixed_from_digits(&digits, decimal_exponent, precision),
-        FastPath::NearTieWithEvenDigit { digits, decimal_exponent } => {
-            fixed_from_digits(&digits, decimal_exponent, precision)
-        }
+        FastPath::Digits {
+            digits,
+            decimal_exponent,
+        } => fixed_from_digits(&digits, decimal_exponent, precision),
+        FastPath::NearTieWithEvenDigit {
+            digits,
+            decimal_exponent,
+        } => fixed_from_digits(&digits, decimal_exponent, precision),
         FastPath::Failed => correctly_rounded,
     };
     format!("{sign}{digits}")
@@ -127,18 +153,24 @@ pub fn format_fixed(number: f64, precision: usize) -> String {
 /// What the floating-point fast path of `BSD__dtoa` (mode 3) decided.
 enum FastPath {
     /// The digits, and the decimal exponent of the first one.
-    Digits { digits: Vec<u8>, decimal_exponent: i32 },
+    Digits {
+        digits: Vec<u8>,
+        decimal_exponent: i32,
+    },
     /// The value is within the error bound of a tie and the last digit is
     /// even: the exact path then keeps these digits without rounding up
     /// (`half` is set).
-    NearTieWithEvenDigit { digits: Vec<u8>, decimal_exponent: i32 },
+    NearTieWithEvenDigit {
+        digits: Vec<u8>,
+        decimal_exponent: i32,
+    },
     /// `fast_failed`: the exact path rounds correctly.
     Failed,
 }
 
 const TENS: [f64; 23] = [
-    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19,
-    1e20, 1e21, 1e22,
+    1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16,
+    1e17, 1e18, 1e19, 1e20, 1e21, 1e22,
 ];
 const BIGTENS: [f64; 5] = [1e16, 1e32, 1e64, 1e128, 1e256];
 /// `Quick_max` for IEEE doubles.
@@ -224,10 +256,16 @@ fn dtoa_fast_path(d: f64, ndigits: i32) -> FastPath {
     if ilim == 0 {
         value -= 5.0;
         if value > eps {
-            return FastPath::Digits { digits: vec![b'1'], decimal_exponent: k + 1 };
+            return FastPath::Digits {
+                digits: vec![b'1'],
+                decimal_exponent: k + 1,
+            };
         }
         if value < -eps {
-            return FastPath::Digits { digits: Vec::new(), decimal_exponent: k };
+            return FastPath::Digits {
+                digits: Vec::new(),
+                decimal_exponent: k,
+            };
         }
         return FastPath::Failed;
     }
@@ -249,12 +287,18 @@ fn dtoa_fast_path(d: f64, ndigits: i32) -> FastPath {
                 while digits.last() == Some(&b'0') {
                     digits.pop();
                 }
-                return FastPath::Digits { digits, decimal_exponent: k };
+                return FastPath::Digits {
+                    digits,
+                    decimal_exponent: k,
+                };
             }
             if (digits.last().expect("a digit") - b'0') & 1 == 1 {
                 return bump_up(digits, k);
             }
-            return FastPath::NearTieWithEvenDigit { digits, decimal_exponent: k };
+            return FastPath::NearTieWithEvenDigit {
+                digits,
+                decimal_exponent: k,
+            };
         }
         digit_index += 1;
         value *= 10.0;
@@ -277,7 +321,10 @@ fn bump_up(mut digits: Vec<u8>, mut k: i32) -> FastPath {
             }
         }
     }
-    FastPath::Digits { digits, decimal_exponent: k }
+    FastPath::Digits {
+        digits,
+        decimal_exponent: k,
+    }
 }
 
 /// The `%f` text for significant `digits` whose first digit is at
@@ -330,7 +377,11 @@ mod tests {
             (3.0, 2, "3.0"),
         ];
         for &(number, ndigits, expected) in cases {
-            assert_eq!(float_to_s(round(number, ndigits)), expected, "{number}.round({ndigits})");
+            assert_eq!(
+                float_to_s(round(number, ndigits)),
+                expected,
+                "{number}.round({ndigits})"
+            );
         }
     }
 
@@ -347,9 +398,22 @@ mod tests {
     #[test]
     fn format_fixed_follows_ruby() {
         let cases: &[(f64, &str)] = &[
-            (2.675, "2.68"), (1.005, "1.00"), (1.015, "1.02"), (0.285, "0.28"), (33.335, "33.34"), (99.995, "100.00"),
-            (0.125, "0.12"), (0.375, "0.38"), (0.0, "0.00"), (100.0, "100.00"), (66.66666666666667, "66.67"),
-            (0.004, "0.00"), (0.006, "0.01"), (0.005, "0.01"), (12.5, "12.50"), (85.71428571428571, "85.71"),
+            (2.675, "2.68"),
+            (1.005, "1.00"),
+            (1.015, "1.02"),
+            (0.285, "0.28"),
+            (33.335, "33.34"),
+            (99.995, "100.00"),
+            (0.125, "0.12"),
+            (0.375, "0.38"),
+            (0.0, "0.00"),
+            (100.0, "100.00"),
+            (66.66666666666667, "66.67"),
+            (0.004, "0.00"),
+            (0.006, "0.01"),
+            (0.005, "0.01"),
+            (12.5, "12.50"),
+            (85.71428571428571, "85.71"),
         ];
         for &(number, expected) in cases {
             assert_eq!(format_fixed(number, 2), expected, "{number}");

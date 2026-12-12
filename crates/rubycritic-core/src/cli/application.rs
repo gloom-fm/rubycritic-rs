@@ -28,7 +28,8 @@ pub fn execute(argv: Vec<String>, posixly_correct: bool) -> i32 {
 
 fn run(argv: Vec<String>, posixly_correct: bool) -> Result<i32> {
     let parsed_options = options::parse(argv, posixly_correct, Path::new(file::FILENAME))?;
-    let current_directory = std::env::current_dir().map_err(|error| Error::io(&error, "getcwd", "."))?;
+    let current_directory =
+        std::env::current_dir().map_err(|error| Error::io(&error, "getcwd", "."))?;
     let mut configuration = Configuration::set(&parsed_options, &current_directory)?;
     let reporter = commands::execute(&parsed_options, &mut configuration)?;
     // `print(reporter.status_message)`: `puts nil` prints an empty line.

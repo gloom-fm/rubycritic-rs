@@ -1,7 +1,7 @@
 //! The documentation of the smells on a line, as an LSP hover.
 
 use lsp_types::{Hover, HoverContents, MarkupContent, MarkupKind};
-use rubycritic_core::core::{Analyser, AnalysedModule, Smell};
+use rubycritic_core::core::{AnalysedModule, Analyser, Smell};
 
 use crate::{diagnostics, reek_docs};
 
@@ -13,12 +13,17 @@ pub fn hover(analysed_module: &AnalysedModule, line: u32) -> Option<Hover> {
     let smells: Vec<&Smell> = analysed_module
         .smells
         .iter()
-        .filter(|smell| diagnostics::diagnostic_line(smell, &analysed_module.pathname) == Some(line))
+        .filter(|smell| {
+            diagnostics::diagnostic_line(smell, &analysed_module.pathname) == Some(line)
+        })
         .collect();
     if smells.is_empty() {
         return None;
     }
-    let messages: Vec<String> = smells.iter().map(|smell| format!("- {}", smell.to_s())).collect();
+    let messages: Vec<String> = smells
+        .iter()
+        .map(|smell| format!("- {}", smell.to_s()))
+        .collect();
     let mut sections = vec![messages.join("\n")];
     let mut smell_types: Vec<&str> = Vec::new();
     for smell in smells {
@@ -28,7 +33,10 @@ pub fn hover(analysed_module: &AnalysedModule, line: u32) -> Option<Hover> {
         }
     }
     Some(Hover {
-        contents: HoverContents::Markup(MarkupContent { kind: MarkupKind::Markdown, value: sections.join("\n\n---\n\n") }),
+        contents: HoverContents::Markup(MarkupContent {
+            kind: MarkupKind::Markdown,
+            value: sections.join("\n\n---\n\n"),
+        }),
         range: None,
     })
 }
@@ -75,20 +83,33 @@ mod tests {
     #[test]
     fn a_reek_smell_shows_its_message_then_reeks_page() {
         let analysed_module = AnalysedModule {
-            smells: vec![smell(2, Analyser::Reek, "IrresponsibleModule", "has no descriptive comment")],
+            smells: vec![smell(
+                2,
+                Analyser::Reek,
+                "IrresponsibleModule",
+                "has no descriptive comment",
+            )],
             ..AnalysedModule::new("lib/foo.rb")
         };
 
         let value = value(hover(&analysed_module, 1).unwrap());
 
         let page = reek_docs::page("IrresponsibleModule").unwrap();
-        assert_eq!(value, format!("- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\n{page}"));
+        assert_eq!(
+            value,
+            format!("- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\n{page}")
+        );
     }
 
     #[test]
     fn a_flog_smell_links_to_its_documentation() {
         let analysed_module = AnalysedModule {
-            smells: vec![smell(1, Analyser::Flog, "HighComplexity", "has a flog score of 30")],
+            smells: vec![smell(
+                1,
+                Analyser::Flog,
+                "HighComplexity",
+                "has a flog score of 30",
+            )],
             ..AnalysedModule::new("lib/foo.rb")
         };
 
@@ -104,10 +125,30 @@ mod tests {
     fn each_smell_type_on_the_line_is_documented_once() {
         let analysed_module = AnalysedModule {
             smells: vec![
-                smell(3, Analyser::Reek, "FeatureEnvy", "refers to 'a' more than self"),
-                smell(3, Analyser::Reek, "UtilityFunction", "doesn't depend on instance state"),
-                smell(3, Analyser::Reek, "FeatureEnvy", "refers to 'b' more than self"),
-                smell(4, Analyser::Reek, "TooManyStatements", "has approx 9 statements"),
+                smell(
+                    3,
+                    Analyser::Reek,
+                    "FeatureEnvy",
+                    "refers to 'a' more than self",
+                ),
+                smell(
+                    3,
+                    Analyser::Reek,
+                    "UtilityFunction",
+                    "doesn't depend on instance state",
+                ),
+                smell(
+                    3,
+                    Analyser::Reek,
+                    "FeatureEnvy",
+                    "refers to 'b' more than self",
+                ),
+                smell(
+                    4,
+                    Analyser::Reek,
+                    "TooManyStatements",
+                    "has approx 9 statements",
+                ),
             ],
             ..AnalysedModule::new("lib/foo.rb")
         };
@@ -122,14 +163,27 @@ mod tests {
              - (FeatureEnvy) Foo refers to 'b' more than self"
         );
         assert_eq!(sections.len(), 3);
-        assert!(sections[1].starts_with("# Feature Envy\n"), "{}", sections[1]);
-        assert!(sections[2].starts_with("# Utility Function\n"), "{}", sections[2]);
+        assert!(
+            sections[1].starts_with("# Feature Envy\n"),
+            "{}",
+            sections[1]
+        );
+        assert!(
+            sections[2].starts_with("# Utility Function\n"),
+            "{}",
+            sections[2]
+        );
     }
 
     #[test]
     fn a_line_without_a_diagnostic_has_no_hover() {
         let analysed_module = AnalysedModule {
-            smells: vec![smell(2, Analyser::Reek, "IrresponsibleModule", "has no descriptive comment")],
+            smells: vec![smell(
+                2,
+                Analyser::Reek,
+                "IrresponsibleModule",
+                "has no descriptive comment",
+            )],
             ..AnalysedModule::new("lib/foo.rb")
         };
 

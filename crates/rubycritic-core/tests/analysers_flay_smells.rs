@@ -4,11 +4,16 @@
 
 mod analysers_common;
 
-use analysers_common::{configuration, lock_process_state, project_path, TempDir, WorkingDirectory};
+use analysers_common::{
+    configuration, lock_process_state, project_path, TempDir, WorkingDirectory,
+};
 use rubycritic_core::analysers::flay_smells::FlaySmells;
 use rubycritic_core::core::{AnalysedModule, AnalysedModulesCollection};
 
-const SAMPLES: [&str; 2] = ["test/samples/flay/smelly.rb", "test/samples/flay/smelly2.rb"];
+const SAMPLES: [&str; 2] = [
+    "test/samples/flay/smelly.rb",
+    "test/samples/flay/smelly2.rb",
+];
 
 /// `FlaySmells.new(analysed_modules).run` over the two samples, with
 /// `.flayignore` in the working directory when `flayignore` is true.
@@ -20,12 +25,20 @@ fn analyse_flay_samples(name: &str, flayignore: bool) -> AnalysedModulesCollecti
         std::fs::copy(project_path().join(sample), directory.path.join(sample)).unwrap();
     }
     if flayignore {
-        std::fs::copy(project_path().join("test/samples/flay/.flayignore"), directory.path.join(".flayignore")).unwrap();
+        std::fs::copy(
+            project_path().join("test/samples/flay/.flayignore"),
+            directory.path.join(".flayignore"),
+        )
+        .unwrap();
     }
     let _working_directory = WorkingDirectory::change_to(&directory.path);
 
-    let mut analysed_modules = AnalysedModulesCollection { modules: SAMPLES.map(AnalysedModule::new).to_vec() };
-    FlaySmells::new(&analysed_modules, &configuration()).unwrap().run(&mut analysed_modules);
+    let mut analysed_modules = AnalysedModulesCollection {
+        modules: SAMPLES.map(AnalysedModule::new).to_vec(),
+    };
+    FlaySmells::new(&analysed_modules, &configuration())
+        .unwrap()
+        .run(&mut analysed_modules);
     analysed_modules
 }
 
@@ -40,7 +53,10 @@ fn detects_the_smells_of_duplicate_code() {
 fn creates_smells_with_messages() {
     let analysed_modules = analyse_flay_samples("flay-messages", false);
 
-    assert_eq!(analysed_modules.modules[0].smells[0].message, "found in 3 nodes");
+    assert_eq!(
+        analysed_modules.modules[0].smells[0].message,
+        "found in 3 nodes"
+    );
 }
 
 #[test]

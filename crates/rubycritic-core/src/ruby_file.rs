@@ -9,7 +9,9 @@
 /// matches one of the patterns the braces expand to.
 pub fn fnmatch(pattern: &str, path: &str, pathname: bool, extglob: bool) -> bool {
     if extglob {
-        brace_expand(pattern).iter().any(|expanded| fnmatch_without_braces(expanded, path, pathname))
+        brace_expand(pattern)
+            .iter()
+            .any(|expanded| fnmatch_without_braces(expanded, path, pathname))
     } else {
         fnmatch_without_braces(pattern, path, pathname)
     }
@@ -75,13 +77,25 @@ fn fnmatch_pathname(pattern: &[char], path: &[char]) -> bool {
 
 /// `fnmatch_helper`: matches one segment (with `pathname`) or the whole
 /// string, leaving `p` and `s` where matching stopped.
-fn fnmatch_helper(pattern: &[char], path: &[char], p: &mut usize, s: &mut usize, pathname: bool) -> bool {
+fn fnmatch_helper(
+    pattern: &[char],
+    path: &[char],
+    p: &mut usize,
+    s: &mut usize,
+    pathname: bool,
+) -> bool {
     let is_end = |chars: &[char], index: usize| match chars.get(index) {
         None => true,
         Some('/') => pathname,
         Some(_) => false,
     };
-    let unescape = |index: usize| if pattern.get(index) == Some(&'\\') { index + 1 } else { index };
+    let unescape = |index: usize| {
+        if pattern.get(index) == Some(&'\\') {
+            index + 1
+        } else {
+            index
+        }
+    };
     let (mut pi, mut si) = (*p, *s);
     let (mut ptmp, mut stmp): (Option<usize>, Option<usize>) = (None, None);
     macro_rules! finish {
@@ -244,7 +258,10 @@ pub fn expand_path(path: &str) -> String {
 /// [`extname`]) replaced.
 pub fn sub_ext(path: &str, replacement: &str) -> String {
     let extension = extname(path);
-    format!("{}{replacement}", path.strip_suffix(extension).unwrap_or(path))
+    format!(
+        "{}{replacement}",
+        path.strip_suffix(extension).unwrap_or(path)
+    )
 }
 
 /// `Pathname#chop_basename`: the path up to its last component, and that
@@ -312,7 +329,10 @@ pub fn join(path: &str, other: &str) -> String {
     let mut starts = Vec::with_capacity(other_names.len());
     let mut offset = 0;
     for name in &other_names {
-        let start = offset + other[offset..].find(name).expect("component is part of the path");
+        let start = offset
+            + other[offset..]
+                .find(name)
+                .expect("component is part of the path");
         starts.push(start);
         offset = start + name.len();
     }
@@ -323,7 +343,9 @@ pub fn join(path: &str, other: &str) -> String {
             other_names.remove(0);
             starts.remove(0);
         }
-        let Some((rest, name)) = chop_basename(&prefix) else { break };
+        let Some((rest, name)) = chop_basename(&prefix) else {
+            break;
+        };
         let (rest, name) = (rest.to_string(), name.to_string());
         prefix = rest;
         if name == "." {
@@ -371,13 +393,27 @@ pub fn relative_path_from(path: &str, base: &str) -> String {
     let base = cleanpath(base);
     let (destination_prefix, destination_names) = components(&destination);
     let (base_prefix, base_names) = components(&base);
-    assert_eq!(destination_prefix, base_prefix, "different prefix: {destination_prefix:?} and {base:?}");
-    let destination_names: Vec<&str> = destination_names.into_iter().filter(|name| *name != ".").collect();
+    assert_eq!(
+        destination_prefix, base_prefix,
+        "different prefix: {destination_prefix:?} and {base:?}"
+    );
+    let destination_names: Vec<&str> = destination_names
+        .into_iter()
+        .filter(|name| *name != ".")
+        .collect();
     let base_names: Vec<&str> = base_names.into_iter().filter(|name| *name != ".").collect();
-    let common = destination_names.iter().zip(&base_names).take_while(|(a, b)| a == b).count();
-    assert!(!base_names[common..].contains(&".."), "base_directory has ..: {base}");
-    let names: Vec<&str> =
-        std::iter::repeat_n("..", base_names.len() - common).chain(destination_names[common..].iter().copied()).collect();
+    let common = destination_names
+        .iter()
+        .zip(&base_names)
+        .take_while(|(a, b)| a == b)
+        .count();
+    assert!(
+        !base_names[common..].contains(&".."),
+        "base_directory has ..: {base}"
+    );
+    let names: Vec<&str> = std::iter::repeat_n("..", base_names.len() - common)
+        .chain(destination_names[common..].iter().copied())
+        .collect();
     if names.is_empty() {
         ".".to_string()
     } else {
@@ -439,7 +475,11 @@ fn brace_expand(pattern: &str) -> Vec<String> {
         (None, _) => return vec![pattern.to_string()],
         (Some(_), None) => return Vec::new(),
     };
-    let (head, body, tail) = (&pattern[..open], &pattern[open + 1..close], &pattern[close + 1..]);
+    let (head, body, tail) = (
+        &pattern[..open],
+        &pattern[open + 1..close],
+        &pattern[close + 1..],
+    );
     let mut alternatives = Vec::new();
     let (mut start, mut depth, mut i) = (0, 0, 0);
     let body_bytes = body.as_bytes();
@@ -457,7 +497,10 @@ fn brace_expand(pattern: &str) -> Vec<String> {
         i += 1;
     }
     alternatives.push(&body[start..]);
-    alternatives.into_iter().flat_map(|alternative| brace_expand(&format!("{head}{alternative}{tail}"))).collect()
+    alternatives
+        .into_iter()
+        .flat_map(|alternative| brace_expand(&format!("{head}{alternative}{tail}")))
+        .collect()
 }
 
 fn glob_one(pattern: &str, results: &mut Vec<String>) {
@@ -518,16 +561,23 @@ fn glob_join(prefix: &str, name: &str) -> String {
 
 /// Matches the pattern lists still to match below `path`. Each list is the
 /// rest of one pattern; `**/` makes several.
-fn glob_walk(path: &str, lists: &[&[GlobSegment]], directories_only: bool, results: &mut Vec<String>) {
+fn glob_walk(
+    path: &str,
+    lists: &[&[GlobSegment]],
+    directories_only: bool,
+    results: &mut Vec<String>,
+) {
     // Lists whose next segment is plain go straight to the joined path.
     let mut plain: Vec<(String, Vec<&[GlobSegment]>)> = Vec::new();
     let mut magic: Vec<&[GlobSegment]> = Vec::new();
     for list in lists {
         match &list[0] {
-            GlobSegment::Plain(name) => match plain.iter_mut().find(|(existing, _)| existing == name) {
-                Some((_, rest)) => rest.push(&list[1..]),
-                None => plain.push((name.clone(), vec![&list[1..]])),
-            },
+            GlobSegment::Plain(name) => {
+                match plain.iter_mut().find(|(existing, _)| existing == name) {
+                    Some((_, rest)) => rest.push(&list[1..]),
+                    None => plain.push((name.clone(), vec![&list[1..]])),
+                }
+            }
             GlobSegment::Magic(_) => magic.push(list),
             GlobSegment::Recursive => {
                 magic.push(list);
@@ -541,24 +591,36 @@ fn glob_walk(path: &str, lists: &[&[GlobSegment]], directories_only: bool, resul
     }
     for (name, rests) in plain {
         let joined = glob_join(path, &name);
-        let Ok(metadata) = std::fs::symlink_metadata(&joined) else { continue };
-        let is_directory = metadata.is_dir() || (metadata.file_type().is_symlink() && std::fs::metadata(&joined).is_ok_and(|m| m.is_dir()));
+        let Ok(metadata) = std::fs::symlink_metadata(&joined) else {
+            continue;
+        };
+        let is_directory = metadata.is_dir()
+            || (metadata.file_type().is_symlink()
+                && std::fs::metadata(&joined).is_ok_and(|m| m.is_dir()));
         glob_visit(&joined, is_directory, &rests, directories_only, results);
     }
     if magic.is_empty() {
         return;
     }
     let directory = if path.is_empty() { "." } else { path };
-    let Ok(entries) = std::fs::read_dir(directory) else { return };
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return;
+    };
     let mut entries: Vec<(String, std::fs::FileType)> = entries
         .flatten()
-        .filter_map(|entry| Some((entry.file_name().into_string().ok()?, entry.file_type().ok()?)))
+        .filter_map(|entry| {
+            Some((
+                entry.file_name().into_string().ok()?,
+                entry.file_type().ok()?,
+            ))
+        })
         .collect();
     entries.sort_by(|a, b| a.0.as_bytes().cmp(b.0.as_bytes()));
     for (name, file_type) in entries {
         let joined = glob_join(path, &name);
         let real_directory = file_type.is_dir();
-        let is_directory = real_directory || (file_type.is_symlink() && std::fs::metadata(&joined).is_ok_and(|m| m.is_dir()));
+        let is_directory = real_directory
+            || (file_type.is_symlink() && std::fs::metadata(&joined).is_ok_and(|m| m.is_dir()));
         let mut rests: Vec<&[GlobSegment]> = Vec::new();
         for list in &magic {
             match &list[0] {
@@ -589,7 +651,13 @@ fn glob_walk(path: &str, lists: &[&[GlobSegment]], directories_only: bool, resul
 
 /// A path that matched the segments before `rests`: yields it when a
 /// pattern ends here, then matches the rest below it.
-fn glob_visit(path: &str, is_directory: bool, rests: &[&[GlobSegment]], directories_only: bool, results: &mut Vec<String>) {
+fn glob_visit(
+    path: &str,
+    is_directory: bool,
+    rests: &[&[GlobSegment]],
+    directories_only: bool,
+    results: &mut Vec<String>,
+) {
     let ends_here = |rest: &&[GlobSegment]| rest.is_empty() || *rest == [GlobSegment::Recursive];
     if rests.iter().any(ends_here) {
         if !directories_only {
@@ -598,7 +666,11 @@ fn glob_visit(path: &str, is_directory: bool, rests: &[&[GlobSegment]], director
             results.push(format!("{path}/"));
         }
     }
-    let below: Vec<&[GlobSegment]> = rests.iter().copied().filter(|rest| !rest.is_empty()).collect();
+    let below: Vec<&[GlobSegment]> = rests
+        .iter()
+        .copied()
+        .filter(|rest| !rest.is_empty())
+        .collect();
     if !below.is_empty() && is_directory {
         glob_walk(path, &below, directories_only, results);
     }
@@ -656,7 +728,11 @@ mod tests {
             ("a*b*c", "aXbYbZ", false, false),
         ];
         for &(pattern, path, pathname, expected) in cases {
-            assert_eq!(fnmatch(pattern, path, pathname, false), expected, "fnmatch({pattern:?}, {path:?}, {pathname})");
+            assert_eq!(
+                fnmatch(pattern, path, pathname, false),
+                expected,
+                "fnmatch({pattern:?}, {path:?}, {pathname})"
+            );
         }
     }
 
@@ -679,7 +755,11 @@ mod tests {
             ("vendor/**/*", "vendor/.a/b.rb", true, false),
         ];
         for &(pattern, path, pathname, expected) in cases {
-            assert_eq!(fnmatch(pattern, path, pathname, true), expected, "fnmatch({pattern:?}, {path:?}, {pathname}, extglob)");
+            assert_eq!(
+                fnmatch(pattern, path, pathname, true),
+                expected,
+                "fnmatch({pattern:?}, {path:?}, {pathname}, extglob)"
+            );
         }
     }
 
@@ -709,8 +789,14 @@ mod tests {
         assert_eq!(join("/a/", "b"), "/a/b");
         assert_eq!(join("/a", "."), "/a");
         assert_eq!(join("/tmp/rc", "assets/x.css"), "/tmp/rc/assets/x.css");
-        assert_eq!(relative_path_from("/tmp/rc/assets/x.css", "/tmp/rc/lib/a"), "../../assets/x.css");
-        assert_eq!(relative_path_from("/tmp/rc/overview.html", "/tmp/rc"), "overview.html");
+        assert_eq!(
+            relative_path_from("/tmp/rc/assets/x.css", "/tmp/rc/lib/a"),
+            "../../assets/x.css"
+        );
+        assert_eq!(
+            relative_path_from("/tmp/rc/overview.html", "/tmp/rc"),
+            "overview.html"
+        );
         assert_eq!(relative_path_from("/tmp/rc", "/tmp/rc"), ".");
         assert_eq!(relative_path_from("a/b", "a/c/d"), "../../b");
     }
@@ -732,24 +818,44 @@ mod tests {
         for directory in ["b", "b.rb.d", "c/.hidden", ".dot", "z"] {
             std::fs::create_dir_all(root.join(directory)).unwrap();
         }
-        for file in ["a.rb", "b.rb", "b/c.rb", "b/d.txt", "c/.hidden/x.rb", "c/e.rb", ".dot/y.rb", ".f.rb", "z/w.rb", "B.rb"] {
+        for file in [
+            "a.rb",
+            "b.rb",
+            "b/c.rb",
+            "b/d.txt",
+            "c/.hidden/x.rb",
+            "c/e.rb",
+            ".dot/y.rb",
+            ".f.rb",
+            "z/w.rb",
+            "B.rb",
+        ] {
             std::fs::write(root.join(file), "").unwrap();
         }
         std::os::unix::fs::symlink("c", root.join("link")).unwrap();
         std::os::unix::fs::symlink("a.rb", root.join("alias.rb")).unwrap();
         let base = root.to_string_lossy().into_owned();
         let relative = |paths: Vec<String>| -> Vec<String> {
-            paths.into_iter().map(|path| path.strip_prefix(&format!("{base}/")).unwrap().to_string()).collect()
+            paths
+                .into_iter()
+                .map(|path| path.strip_prefix(&format!("{base}/")).unwrap().to_string())
+                .collect()
         };
         assert_eq!(
             relative(glob(&format!("{base}/**/*.rb"))),
             ["B.rb", "a.rb", "alias.rb", "b/c.rb", "b.rb", "c/e.rb", "z/w.rb"]
         );
-        assert_eq!(relative(glob(&format!("{base}/{{z,b}}/*.rb"))), ["z/w.rb", "b/c.rb"]);
+        assert_eq!(
+            relative(glob(&format!("{base}/{{z,b}}/*.rb"))),
+            ["z/w.rb", "b/c.rb"]
+        );
         assert_eq!(relative(glob(&format!("{base}/c/**"))), ["c/e.rb"]);
         std::fs::create_dir_all(root.join("b/deep")).unwrap();
         assert_eq!(glob(&format!("{base}/**/"))[0], format!("{base}/"));
-        assert_eq!(relative(glob(&format!("{base}/**/"))[1..].to_vec()), ["b/", "b/deep/", "b.rb.d/", "c/", "z/"]);
+        assert_eq!(
+            relative(glob(&format!("{base}/**/"))[1..].to_vec()),
+            ["b/", "b/deep/", "b.rb.d/", "c/", "z/"]
+        );
         assert_eq!(relative(glob(&format!("{base}/b/**/"))), ["b/", "b/deep/"]);
         std::fs::remove_dir(root.join("b/deep")).unwrap();
         assert_eq!(
@@ -765,22 +871,47 @@ mod tests {
     /// Expected values from `Dir.glob` under Ruby 3.3.
     #[test]
     fn glob_matches_plain_names_after_recursion() {
-        let root = std::env::temp_dir().join(format!("rubycritic-glob-plain-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("rubycritic-glob-plain-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for directory in ["src/admin/app", "src/app", "src/x/y/app", "src/.hidden/app", "lib"] {
+        for directory in [
+            "src/admin/app",
+            "src/app",
+            "src/x/y/app",
+            "src/.hidden/app",
+            "lib",
+        ] {
             std::fs::create_dir_all(root.join(directory)).unwrap();
         }
         std::fs::write(root.join("src/admin/app/a.rb"), "").unwrap();
         std::fs::write(root.join("src/app/b.rb"), "").unwrap();
         let base = root.to_string_lossy().into_owned();
         let relative = |paths: Vec<String>| -> Vec<String> {
-            paths.into_iter().map(|path| path.strip_prefix(&format!("{base}/")).unwrap().to_string()).collect()
+            paths
+                .into_iter()
+                .map(|path| path.strip_prefix(&format!("{base}/")).unwrap().to_string())
+                .collect()
         };
-        assert_eq!(relative(glob(&format!("{base}/src/**/app"))), ["src/admin/app", "src/app", "src/x/y/app"]);
-        assert_eq!(relative(glob(&format!("{base}/**/app"))), ["src/admin/app", "src/app", "src/x/y/app"]);
-        assert_eq!(relative(glob(&format!("{base}/src/**/app/*.rb"))), ["src/admin/app/a.rb", "src/app/b.rb"]);
-        assert_eq!(relative(glob(&format!("{base}/src/**/.hidden"))), ["src/.hidden"]);
-        assert_eq!(relative(glob(&format!("{base}/**/app/"))), ["src/admin/app/", "src/app/", "src/x/y/app/"]);
+        assert_eq!(
+            relative(glob(&format!("{base}/src/**/app"))),
+            ["src/admin/app", "src/app", "src/x/y/app"]
+        );
+        assert_eq!(
+            relative(glob(&format!("{base}/**/app"))),
+            ["src/admin/app", "src/app", "src/x/y/app"]
+        );
+        assert_eq!(
+            relative(glob(&format!("{base}/src/**/app/*.rb"))),
+            ["src/admin/app/a.rb", "src/app/b.rb"]
+        );
+        assert_eq!(
+            relative(glob(&format!("{base}/src/**/.hidden"))),
+            ["src/.hidden"]
+        );
+        assert_eq!(
+            relative(glob(&format!("{base}/**/app/"))),
+            ["src/admin/app/", "src/app/", "src/x/y/app/"]
+        );
         std::fs::remove_dir_all(&root).unwrap();
     }
 }

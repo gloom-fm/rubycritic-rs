@@ -24,6 +24,7 @@ pub fn update_build_number(root: &str) -> Result<i64> {
         contents.resize(written.len(), 0);
     }
     contents[..written.len()].copy_from_slice(written.as_bytes());
-    std::fs::write(&location, contents).map_err(|error| Error::io(&error, "rb_sysopen", &location))?;
+    std::fs::write(&location, contents)
+        .map_err(|error| Error::io(&error, "rb_sysopen", &location))?;
     Ok(build_number)
 }

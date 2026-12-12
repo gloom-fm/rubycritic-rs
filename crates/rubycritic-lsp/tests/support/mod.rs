@@ -9,12 +9,14 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 
 use lsp_server::{Message, Notification, Request, RequestId, Response, ResponseError};
-use lsp_types::notification::{Exit, Initialized, Notification as _, PublishDiagnostics, ShowMessage};
+use lsp_types::notification::{
+    Exit, Initialized, Notification as _, PublishDiagnostics, ShowMessage,
+};
 use lsp_types::request::{CodeLensRequest, Initialize, Shutdown};
 use lsp_types::{
-    ClientCapabilities, CodeLensParams, CodeLensWorkspaceClientCapabilities, Diagnostic, InitializeParams,
-    InitializedParams, PublishDiagnosticsParams, ShowMessageParams, TextDocumentIdentifier, Uri, WorkspaceClientCapabilities,
-    WorkspaceFolder,
+    ClientCapabilities, CodeLensParams, CodeLensWorkspaceClientCapabilities, Diagnostic,
+    InitializeParams, InitializedParams, PublishDiagnosticsParams, ShowMessageParams,
+    TextDocumentIdentifier, Uri, WorkspaceClientCapabilities, WorkspaceFolder,
 };
 
 /// `rubycritic-lsp` started on a workspace, past `initialize`.
@@ -63,29 +65,49 @@ impl Client {
             .expect("rubycritic-lsp starts");
         let stdin = child.stdin.take().unwrap();
         let stdout = BufReader::new(child.stdout.take().unwrap());
-        Client { child, stdin, stdout, next_request_id: 0, notifications: Vec::new(), server_requests: Vec::new() }
+        Client {
+            child,
+            stdin,
+            stdout,
+            next_request_id: 0,
+            notifications: Vec::new(),
+            server_requests: Vec::new(),
+        }
     }
 
     pub fn notify<N: lsp_types::notification::Notification>(&mut self, params: N::Params) {
-        self.send(Message::Notification(Notification::new(N::METHOD.to_string(), params)));
+        self.send(Message::Notification(Notification::new(
+            N::METHOD.to_string(),
+            params,
+        )));
     }
 
     /// Sends the request and reads messages until its response. The server
     /// handles messages in order, so the notifications sent before have
     /// been handled by then.
     pub fn request<R: lsp_types::request::Request>(&mut self, params: R::Params) -> R::Result {
-        self.request_result::<R>(params).unwrap_or_else(|error| panic!("{} failed: {}", R::METHOD, error.message))
+        self.request_result::<R>(params)
+            .unwrap_or_else(|error| panic!("{} failed: {}", R::METHOD, error.message))
     }
 
     /// `request`, with the response's error returned rather than a panic.
-    pub fn request_result<R: lsp_types::request::Request>(&mut self, params: R::Params) -> Result<R::Result, ResponseError> {
+    pub fn request_result<R: lsp_types::request::Request>(
+        &mut self,
+        params: R::Params,
+    ) -> Result<R::Result, ResponseError> {
         self.next_request_id += 1;
         let id = RequestId::from(self.next_request_id);
-        self.send(Message::Request(Request::new(id.clone(), R::METHOD.to_string(), params)));
+        self.send(Message::Request(Request::new(
+            id.clone(),
+            R::METHOD.to_string(),
+            params,
+        )));
         loop {
             match self.receive() {
                 Message::Response(response) if response.id == id => {
-                    return response.response_result.map(|result| serde_json::from_value(result).unwrap());
+                    return response
+                        .response_result
+                        .map(|result| serde_json::from_value(result).unwrap());
                 }
                 Message::Response(response) => panic!("a response to no request: {response:?}"),
                 Message::Notification(notification) => self.notifications.push(notification),
@@ -106,7 +128,10 @@ impl Client {
         };
         let lenses = self.request::<CodeLensRequest>(params).unwrap_or_default();
         assert!(lenses.len() <= 1, "more than one lens: {lenses:?}");
-        lenses.into_iter().next().map(|lens| lens.command.expect("the lens has a title").title)
+        lenses
+            .into_iter()
+            .next()
+            .map(|lens| lens.command.expect("the lens has a title").title)
     }
 
     /// The `textDocument/publishDiagnostics` received since the last call,
@@ -126,7 +151,11 @@ impl Client {
         self.notifications
             .drain(..)
             .filter(|notification| notification.method == ShowMessage::METHOD)
-            .map(|notification| serde_json::from_value::<ShowMessageParams>(notification.params).unwrap().message)
+            .map(|notification| {
+                serde_json::from_value::<ShowMessageParams>(notification.params)
+                    .unwrap()
+                    .message
+            })
             .collect()
     }
 
@@ -149,16 +178,23 @@ impl Client {
     }
 
     fn receive(&mut self) -> Message {
-        Message::read(&mut self.stdout).unwrap().expect("the server sent a message before closing stdout")
+        Message::read(&mut self.stdout)
+            .unwrap()
+            .expect("the server sent a message before closing stdout")
     }
 }
 
 fn initialize_params(root: &Path, code_lens_refresh: bool) -> InitializeParams {
     InitializeParams {
-        workspace_folders: Some(vec![WorkspaceFolder { uri: uri(root), name: "workspace".to_string() }]),
+        workspace_folders: Some(vec![WorkspaceFolder {
+            uri: uri(root),
+            name: "workspace".to_string(),
+        }]),
         capabilities: ClientCapabilities {
             workspace: Some(WorkspaceClientCapabilities {
-                code_lens: Some(CodeLensWorkspaceClientCapabilities { refresh_support: Some(code_lens_refresh) }),
+                code_lens: Some(CodeLensWorkspaceClientCapabilities {
+                    refresh_support: Some(code_lens_refresh),
+                }),
                 ..WorkspaceClientCapabilities::default()
             }),
             ..ClientCapabilities::default()
@@ -168,8 +204,15 @@ fn initialize_params(root: &Path, code_lens_refresh: bool) -> InitializeParams {
 }
 
 /// The last diagnostics published for `uri` in `published`.
-pub fn last_diagnostics_for<'a>(published: &'a [PublishDiagnosticsParams], uri: &Uri) -> Option<&'a [Diagnostic]> {
-    published.iter().rev().find(|params| params.uri == *uri).map(|params| params.diagnostics.as_slice())
+pub fn last_diagnostics_for<'a>(
+    published: &'a [PublishDiagnosticsParams],
+    uri: &Uri,
+) -> Option<&'a [Diagnostic]> {
+    published
+        .iter()
+        .rev()
+        .find(|params| params.uri == *uri)
+        .map(|params| params.diagnostics.as_slice())
 }
 
 /// The `file:` URI of an absolute path made only of characters a URI
@@ -196,7 +239,9 @@ impl RatingLens {
     fn parts(title: &str) -> Option<RatingLens> {
         let (rating, rest) = title.strip_prefix("Rating: ")?.split_once("  (")?;
         let parts: Vec<&str> = rest.strip_suffix(')')?.split(", ").collect();
-        let [cost, complexity, duplication] = parts.as_slice() else { return None };
+        let [cost, complexity, duplication] = parts.as_slice() else {
+            return None;
+        };
         Some(RatingLens {
             rating: rating.to_string(),
             cost: cost.strip_prefix("cost ")?.parse().ok()?,
@@ -214,12 +259,15 @@ pub struct TempDir {
 
 impl TempDir {
     pub fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("rubycritic-lsp-{name}-{}", std::process::id()));
+        let path =
+            std::env::temp_dir().join(format!("rubycritic-lsp-{name}-{}", std::process::id()));
         if path.exists() {
             std::fs::remove_dir_all(&path).unwrap();
         }
         std::fs::create_dir_all(&path).unwrap();
-        TempDir { path: path.canonicalize().unwrap() }
+        TempDir {
+            path: path.canonicalize().unwrap(),
+        }
     }
 }
 

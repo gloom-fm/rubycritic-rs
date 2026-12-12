@@ -13,7 +13,10 @@ use std::path::Path;
 use std::process::Command;
 
 use lsp_types::notification::{DidOpenTextDocument, DidSaveTextDocument};
-use lsp_types::{Diagnostic, DidOpenTextDocumentParams, DidSaveTextDocumentParams, TextDocumentIdentifier, TextDocumentItem};
+use lsp_types::{
+    Diagnostic, DidOpenTextDocumentParams, DidSaveTextDocumentParams, TextDocumentIdentifier,
+    TextDocumentItem,
+};
 use serde_json::Value;
 use support::{last_diagnostics_for, uri, Client, RatingLens, TempDir};
 
@@ -44,10 +47,16 @@ fn diagnostics_and_rating_lenses_match_the_cli_on_every_fixture() {
         .collect();
     names.sort();
     for name in FIXTURES_THE_CLI_FAILS_ON {
-        assert!(names.iter().any(|fixture| fixture == name), "no fixture {name}");
+        assert!(
+            names.iter().any(|fixture| fixture == name),
+            "no fixture {name}"
+        );
     }
 
-    for name in names.iter().filter(|name| !FIXTURES_THE_CLI_FAILS_ON.contains(&name.as_str())) {
+    for name in names
+        .iter()
+        .filter(|name| !FIXTURES_THE_CLI_FAILS_ON.contains(&name.as_str()))
+    {
         let fixture = fixtures.path.join(name);
         let report_directory = reports.path.join(name);
         fill_in_resultset(&fixture);
@@ -58,7 +67,10 @@ fn diagnostics_and_rating_lenses_match_the_cli_on_every_fixture() {
 
 fn build_fixtures(directory: &Path) {
     let build = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../parity/fixtures/build.sh");
-    let status = Command::new(build).arg(directory).status().expect("parity/fixtures/build.sh runs");
+    let status = Command::new(build)
+        .arg(directory)
+        .status()
+        .expect("parity/fixtures/build.sh runs");
     assert!(status.success(), "parity/fixtures/build.sh failed");
 }
 
@@ -66,11 +78,18 @@ fn build_fixtures(directory: &Path) {
 /// `cov/`) as `parity/run.sh` does, so the CLI reads the coverage. Coverage
 /// does not change the rating.
 fn fill_in_resultset(fixture: &Path) {
-    let timestamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let timestamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     for directory in ["coverage", "cov"] {
         let path = fixture.join(directory).join(".resultset.json");
-        let Ok(text) = std::fs::read_to_string(&path) else { continue };
-        let text = text.replace("@PROJECT@", &fixture.to_string_lossy()).replace("@TIMESTAMP@", &timestamp.to_string());
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let text = text
+            .replace("@PROJECT@", &fixture.to_string_lossy())
+            .replace("@TIMESTAMP@", &timestamp.to_string());
         std::fs::write(&path, text).unwrap();
     }
 }
@@ -81,9 +100,17 @@ fn fill_in_resultset(fixture: &Path) {
 fn run_cli(fixture: &Path, report_directory: &Path) {
     let previous = std::env::current_dir().unwrap();
     std::env::set_current_dir(fixture).unwrap();
-    let argv = ["-f", "lint", "-f", "json", "--no-browser", "-p", &report_directory.to_string_lossy()]
-        .map(str::to_string)
-        .to_vec();
+    let argv = [
+        "-f",
+        "lint",
+        "-f",
+        "json",
+        "--no-browser",
+        "-p",
+        &report_directory.to_string_lossy(),
+    ]
+    .map(str::to_string)
+    .to_vec();
     rubycritic_core::cli::application::execute(argv, false);
     std::env::set_current_dir(previous).unwrap();
 }
@@ -92,7 +119,8 @@ fn run_cli(fixture: &Path, report_directory: &Path) {
 /// then compares each module's last diagnostics and its rating lens with
 /// the reports.
 fn assert_server_matches_report(name: &str, fixture: &Path, report_directory: &Path) {
-    let report: Value = serde_json::from_slice(&read(&report_directory.join("report.json"))).unwrap();
+    let report: Value =
+        serde_json::from_slice(&read(&report_directory.join("report.json"))).unwrap();
     let lint = String::from_utf8(read(&report_directory.join("lint.txt"))).unwrap();
     let modules = report["analysed_modules"].as_array().unwrap();
 
@@ -100,12 +128,19 @@ fn assert_server_matches_report(name: &str, fixture: &Path, report_directory: &P
     for module in modules {
         let path = fixture.join(module["path"].as_str().unwrap());
         let text = String::from_utf8(read(&path)).unwrap();
-        let text_document = TextDocumentItem { uri: uri(&path), language_id: "ruby".to_string(), version: 1, text };
+        let text_document = TextDocumentItem {
+            uri: uri(&path),
+            language_id: "ruby".to_string(),
+            version: 1,
+            text,
+        };
         client.notify::<DidOpenTextDocument>(DidOpenTextDocumentParams { text_document });
     }
     let first_path = fixture.join(modules[0]["path"].as_str().unwrap());
     client.notify::<DidSaveTextDocument>(DidSaveTextDocumentParams {
-        text_document: TextDocumentIdentifier { uri: uri(&first_path) },
+        text_document: TextDocumentIdentifier {
+            uri: uri(&first_path),
+        },
         text: None,
     });
 
@@ -128,7 +163,11 @@ fn assert_server_matches_report(name: &str, fixture: &Path, report_directory: &P
             .unwrap_or_else(|| panic!("{name}: no diagnostics for {module_path}"))
             .to_vec();
         let smells = module["smells"].as_array().unwrap();
-        assert_eq!(diagnostics.len(), smells.len(), "{name}: {module_path}: one diagnostic per smell");
+        assert_eq!(
+            diagnostics.len(),
+            smells.len(),
+            "{name}: {module_path}: one diagnostic per smell"
+        );
         for (diagnostic, smell) in diagnostics.iter().zip(smells) {
             assert_diagnostic_matches_smell(name, module_path, diagnostic, smell);
         }
@@ -164,9 +203,17 @@ fn read(path: &Path) -> Vec<u8> {
 /// The diagnostic's code is the smell's type, its range is on the line of
 /// the smell's first location in the module's file, and the smell's other
 /// locations are its related information.
-fn assert_diagnostic_matches_smell(name: &str, module_path: &str, diagnostic: &Diagnostic, smell: &Value) {
+fn assert_diagnostic_matches_smell(
+    name: &str,
+    module_path: &str,
+    diagnostic: &Diagnostic,
+    smell: &Value,
+) {
     let locations = locations(smell);
-    let index = locations.iter().position(|(path, _)| path == module_path).unwrap_or(0);
+    let index = locations
+        .iter()
+        .position(|(path, _)| path == module_path)
+        .unwrap_or(0);
     let related: Vec<String> = locations
         .iter()
         .enumerate()
@@ -177,12 +224,22 @@ fn assert_diagnostic_matches_smell(name: &str, module_path: &str, diagnostic: &D
 
     assert_eq!(
         diagnostic.code,
-        Some(lsp_types::NumberOrString::String(smell["type"].as_str().unwrap().to_string())),
+        Some(lsp_types::NumberOrString::String(
+            smell["type"].as_str().unwrap().to_string()
+        )),
         "{context}"
     );
-    assert_eq!(i64::from(diagnostic.range.start.line), locations[index].1 - 1, "{context}");
-    let server_related: Vec<String> =
-        diagnostic.related_information.iter().flatten().map(|information| information.message.clone()).collect();
+    assert_eq!(
+        i64::from(diagnostic.range.start.line),
+        locations[index].1 - 1,
+        "{context}"
+    );
+    let server_related: Vec<String> = diagnostic
+        .related_information
+        .iter()
+        .flatten()
+        .map(|information| information.message.clone())
+        .collect();
     assert_eq!(server_related, related, "{context}");
 }
 
@@ -191,7 +248,12 @@ fn locations(smell: &Value) -> Vec<(String, i64)> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|location| (location["path"].as_str().unwrap().to_string(), location["line"].as_i64().unwrap()))
+        .map(|location| {
+            (
+                location["path"].as_str().unwrap().to_string(),
+                location["line"].as_i64().unwrap(),
+            )
+        })
         .collect()
 }
 

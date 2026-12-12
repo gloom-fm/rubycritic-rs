@@ -27,7 +27,10 @@ pub struct Overview {
 }
 
 impl Overview {
-    pub fn new(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Self {
+    pub fn new(
+        analysed_modules: &AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Self {
         let page = Page::in_root(FILE_NAME, configuration);
         let header_links = page.header_links(FILE_NAME, configuration);
         Overview {
@@ -54,7 +57,11 @@ impl Overview {
         out.text(";\n            </script>\n          </div>\n        </div>\n        <!--End Churn vs Complexity graph-->\n\n        <!--Summary Wrapper-->\n        <div class=\"col-xs-12 col-sm-12 col-md-12 col-lg-12\">\n          <div class=\"Graph_Cards Summary_Wrapper_Main fadeIn-3\">\n            <h4>Summary</h4>\n            ");
         out.text("\n            <div class=\"Summary_Wrapper\">\n              ");
         for (rating, color) in RATING_COLORS {
-            let summary = self.summary.iter().find(|(summary_rating, _)| *summary_rating == rating).map(|(_, summary)| summary);
+            let summary = self
+                .summary
+                .iter()
+                .find(|(summary_rating, _)| *summary_rating == rating)
+                .map(|(_, summary)| summary);
             let summary = summary.expect("AnalysisSummary has every rating");
             out.text("\n                <div class=\"col-xs-12 col-sm-6 col-md-6 col-lg-4\">\n                  <div class=\"summary_wrap ");
             out.text(color);
@@ -80,10 +87,16 @@ fn turbulence_data(analysed_modules: &AnalysedModulesCollection) -> String {
         .iter()
         .map(|analysed_module| {
             Json::Object(vec![
-                ("name".to_string(), Json::from(analysed_module.name.as_str())),
+                (
+                    "name".to_string(),
+                    Json::from(analysed_module.name.as_str()),
+                ),
                 ("x".to_string(), Json::Integer(analysed_module.churn)),
                 ("y".to_string(), Json::Float(analysed_module.complexity)),
-                ("rating".to_string(), Json::from(analysed_module.rating().letter())),
+                (
+                    "rating".to_string(),
+                    Json::from(analysed_module.rating().letter()),
+                ),
             ])
         })
         .collect();
@@ -97,10 +110,18 @@ mod tests {
 
     #[test]
     fn turbulence_data_maps_name_churn_and_complexity_to_name_x_and_y() {
-        let analysed_module = AnalysedModule { name: "Foo".to_string(), churn: 1, complexity: 2.0, ..AnalysedModule::new("foo.rb") };
-        let analysed_modules = AnalysedModulesCollection { modules: vec![analysed_module] };
+        let analysed_module = AnalysedModule {
+            name: "Foo".to_string(),
+            churn: 1,
+            complexity: 2.0,
+            ..AnalysedModule::new("foo.rb")
+        };
+        let analysed_modules = AnalysedModulesCollection {
+            modules: vec![analysed_module],
+        };
 
-        let data: serde_json::Value = serde_json::from_str(&turbulence_data(&analysed_modules)).unwrap();
+        let data: serde_json::Value =
+            serde_json::from_str(&turbulence_data(&analysed_modules)).unwrap();
 
         assert_eq!(data[0]["name"], "Foo");
         assert_eq!(data[0]["x"], 1);

@@ -22,17 +22,30 @@ pub struct StatusReporter {
 
 impl StatusReporter {
     pub fn new(minimum_score: Value) -> Self {
-        StatusReporter { minimum_score, status: SUCCESS, status_message: None, score: None }
+        StatusReporter {
+            minimum_score,
+            status: SUCCESS,
+            status_message: None,
+            score: None,
+        }
     }
 
     /// `score=`: rounds the score and sets the status and message.
     pub fn set_score(&mut self, input_score: f64) -> Result<()> {
         let score = round(input_score, 2);
         self.score = Some(score);
-        self.status = if score >= self.minimum_score_to_f()? { SUCCESS } else { SCORE_BELOW_MINIMUM };
+        self.status = if score >= self.minimum_score_to_f()? {
+            SUCCESS
+        } else {
+            SCORE_BELOW_MINIMUM
+        };
         self.status_message = Some(match self.status {
             SUCCESS => format!("Score: {}", float_to_s(score)),
-            _ => format!("Score ({}) is below the minimum {}", float_to_s(score), self.minimum_score.to_s()),
+            _ => format!(
+                "Score ({}) is below the minimum {}",
+                float_to_s(score),
+                self.minimum_score.to_s()
+            ),
         });
         Ok(())
     }

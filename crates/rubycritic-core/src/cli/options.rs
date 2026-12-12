@@ -42,7 +42,11 @@ pub fn parse(argv: Vec<String>, posixly_correct: bool, filename: &Path) -> Resul
 }
 
 fn merge(file: FileOptions, argv: ArgvOptions) -> Options {
-    let formats = if argv.formats.is_empty() { file.formats.into_iter().map(Some).collect() } else { argv.formats };
+    let formats = if argv.formats.is_empty() {
+        file.formats.into_iter().map(Some).collect()
+    } else {
+        argv.formats
+    };
     Options {
         mode: argv.mode.or(file.mode),
         root: string_or(argv.root, file.root),
@@ -61,7 +65,9 @@ fn merge(file: FileOptions, argv: ArgvOptions) -> Options {
         no_browser: true_or(argv.no_browser, file.no_browser),
         base_branch: string_or(argv.base_branch, file.base_branch),
         feature_branch: argv.feature_branch.or(file.feature_branch),
-        threshold_score: argv.threshold_score.map_or(file.threshold_score, Value::Int),
+        threshold_score: argv
+            .threshold_score
+            .map_or(file.threshold_score, Value::Int),
         smell_settings: file.smell_settings,
     }
 }

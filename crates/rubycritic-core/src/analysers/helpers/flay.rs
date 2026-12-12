@@ -16,7 +16,10 @@ use crate::smell_settings::{FlaySettings, SmellSettings};
 /// Flay's defaults.
 pub fn flay_options(smell_settings: &SmellSettings) -> ProcessOptions {
     let FlaySettings { mass, fuzzy } = smell_settings.engines().flay();
-    ProcessOptions { mass_threshold: mass.unwrap_or(DEFAULT_MASS), fuzzy }
+    ProcessOptions {
+        mass_threshold: mass.unwrap_or(DEFAULT_MASS),
+        fuzzy,
+    }
 }
 
 /// `Flay::DEFAULT_IGNORE`.

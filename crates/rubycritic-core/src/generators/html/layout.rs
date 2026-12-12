@@ -4,7 +4,12 @@ use super::{HeaderLinks, Output, Page};
 use crate::configuration::Configuration;
 
 /// The layout around a page's body (`yield`).
-pub fn render(page: &Page, header_links: Option<&HeaderLinks>, configuration: &Configuration, body: &[u8]) -> Vec<u8> {
+pub fn render(
+    page: &Page,
+    header_links: Option<&HeaderLinks>,
+    configuration: &Configuration,
+    body: &[u8],
+) -> Vec<u8> {
     let mut out: Vec<u8> = Vec::with_capacity(body.len() + 4096);
     out.text("<!DOCTYPE html>\n<html xmlns=\"http://www.w3.org/1999/xhtml\">\n  <head>\n    <meta charset=\"utf-8\">\n    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\">\n    <title>Ruby Critic - Home</title>\n    <meta name=\"description\" content=\"\">\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\n    <!-- StyleSheets -->\n    <link href=\"");
     out.text(&page.asset_path("vendor/stylesheets/bootstrap.min.css"));

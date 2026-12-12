@@ -29,28 +29,45 @@ impl<'a> CodeFile<'a> {
         };
         let file_location = sub_ext(pathname, ".html");
         let header_links = page.header_links(&file_location, configuration);
-        CodeFile { page, header_links, analysed_module }
+        CodeFile {
+            page,
+            header_links,
+            analysed_module,
+        }
     }
 
     /// Each line of the file, with the smells at that line.
     pub fn render(&self, configuration: &Configuration) -> Result<Vec<u8>> {
         let pathname = &self.analysed_module.pathname;
-        let source = std::fs::read(pathname).map_err(|error| Error::io(&error, "rb_sysopen", pathname))?;
+        let source =
+            std::fs::read(pathname).map_err(|error| Error::io(&error, "rb_sysopen", pathname))?;
         let mut file_code: Vec<u8> = Vec::with_capacity(source.len() * 2);
         for (index, line_text) in source.split_inclusive(|byte| *byte == b'\n').enumerate() {
             let location = Location::new(pathname.as_str(), index as i64 + LINE_NUMBER_OFFSET);
             let line_smells = self.analysed_module.smells_at_location(&location);
-            render_line(&mut file_code, &self.page, line_text, &line_smells, configuration);
+            render_line(
+                &mut file_code,
+                &self.page,
+                line_text,
+                &line_smells,
+                configuration,
+            );
         }
         let file_body = self.render_body(&file_code)?;
-        Ok(layout::render(&self.page, self.header_links.as_ref(), configuration, &file_body))
+        Ok(layout::render(
+            &self.page,
+            self.header_links.as_ref(),
+            configuration,
+            &file_body,
+        ))
     }
 
     fn render_body(&self, file_code: &[u8]) -> Result<Vec<u8>> {
         let analysed_module = self.analysed_module;
         let rating = analysed_module.rating().letter();
-        let line_count =
-            analysed_module.line_count().map_err(|error| Error::io(&error, "rb_sysopen", analysed_module.path()))?;
+        let line_count = analysed_module
+            .line_count()
+            .map_err(|error| Error::io(&error, "rb_sysopen", analysed_module.path()))?;
         let mut out: Vec<u8> = Vec::new();
         out.text("<div class=\"row\">\n  <!--Page Title -->\n  <div class=\"Page_Title\">\n    <div class=\"file-time\">\n      <span class=\"committed-at\">\n        ");
         match &analysed_module.committed_at {
@@ -79,7 +96,9 @@ impl<'a> CodeFile<'a> {
         out.text(&analysed_module.churn.to_string());
         out.text("</span><small> churn</small></div>\n            </div>\n            <div class=\"col-md-3\">\n              <div><span class=\"metric\">");
         out.text(&float_to_s(analysed_module.complexity));
-        out.text("</span><small> complexity</small></div>\n              <div><span class=\"metric\">");
+        out.text(
+            "</span><small> complexity</small></div>\n              <div><span class=\"metric\">",
+        );
         out.text(&analysed_module.duplication.to_string());
         out.text("</span><small> duplications</small></div>\n            </div>\n          </div>\n        </div>\n      </div>\n      <div class=\"col-md-4\">\n        <div class=\"code-tabs\">\n          <ul class=\"nav nav-pills right-to-left\">\n            <li><a href=\"#\" id=\"toggle-code\" class=\"toggle-button button\">code</a></li>\n            <li class=\"active\">\n              <a href=\"#\" id=\"toggle-smells\" class=\"toggle-button button\">\n                ");
         let smells_count = analysed_module.smells_count();
@@ -101,7 +120,13 @@ fn timeago_tag(time: &str) -> String {
 /// `Line.new(file_directory, text, smells).render`: the line without its
 /// line ending, HTML-escaped, then the smells at it; every newline the
 /// template gives is removed and one is added at the end.
-fn render_line(out: &mut Vec<u8>, page: &Page, line_text: &[u8], smells: &[&Smell], configuration: &Configuration) {
+fn render_line(
+    out: &mut Vec<u8>,
+    page: &Page,
+    line_text: &[u8],
+    smells: &[&Smell],
+    configuration: &Configuration,
+) {
     let text = escape_html(chomp(line_text));
     let mut rendered: Vec<u8> = Vec::with_capacity(text.len() + 1);
     rendered.extend_from_slice(&text);

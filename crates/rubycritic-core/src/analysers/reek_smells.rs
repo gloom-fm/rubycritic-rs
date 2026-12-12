@@ -5,7 +5,7 @@ use reek_core::detectors::SmellWarning;
 use super::helpers::reek::ReekConfiguration;
 use super::{end_progress, print_progress};
 use crate::configuration::Configuration;
-use crate::core::{Analyser, AnalysedModulesCollection, Location, Smell, SmellStatus};
+use crate::core::{AnalysedModulesCollection, Analyser, Location, Smell, SmellStatus};
 use crate::error::Result;
 
 pub struct ReekSmells {
@@ -17,23 +17,37 @@ pub struct ReekSmells {
 }
 
 impl ReekSmells {
-    pub fn new(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<Self> {
+    pub fn new(
+        analysed_modules: &AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Result<Self> {
         if analysed_modules.modules.is_empty() {
-            return Ok(ReekSmells { configuration: None, module_indexes: Vec::new() });
+            return Ok(ReekSmells {
+                configuration: None,
+                module_indexes: Vec::new(),
+            });
         }
         let reek_configuration = ReekConfiguration::load(&configuration.smell_settings)?;
         let module_indexes = analysed_modules
             .iter()
             .enumerate()
-            .filter(|(_, analysed_module)| !reek_configuration.path_excluded(&analysed_module.pathname))
+            .filter(|(_, analysed_module)| {
+                !reek_configuration.path_excluded(&analysed_module.pathname)
+            })
             .map(|(index, _)| index)
             .collect();
-        Ok(ReekSmells { configuration: Some(reek_configuration), module_indexes })
+        Ok(ReekSmells {
+            configuration: Some(reek_configuration),
+            module_indexes,
+        })
     }
 
     pub fn run(&self, analysed_modules: &mut AnalysedModulesCollection) -> Result<()> {
         for &index in &self.module_indexes {
-            let configuration = self.configuration.as_ref().expect("loaded when there are modules");
+            let configuration = self
+                .configuration
+                .as_ref()
+                .expect("loaded when there are modules");
             let analysed_module = &mut analysed_modules.modules[index];
             for smell in configuration.smells(&analysed_module.pathname)? {
                 analysed_module.smells.push(create_smell(&smell));
@@ -66,7 +80,10 @@ fn smell_locations(file_path: &str, file_lines: &[usize]) -> Vec<Location> {
             lines.push(*line);
         }
     }
-    let mut locations: Vec<Location> = lines.into_iter().map(|line| Location::new(file_path, line as i64)).collect();
+    let mut locations: Vec<Location> = lines
+        .into_iter()
+        .map(|line| Location::new(file_path, line as i64))
+        .collect();
     locations.sort();
     locations
 }

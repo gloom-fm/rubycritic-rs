@@ -106,15 +106,25 @@ impl DisableComments {
     }
 
     fn push(&mut self, name: String, first_line: i64, last_line: i64) {
-        self.disabled_lines.push(DisabledLines { name, first_line, last_line });
+        self.disabled_lines.push(DisabledLines {
+            name,
+            first_line,
+            last_line,
+        });
     }
 
     /// Whether the comments disable `smell` in the file at `path`: it has
     /// at least one location in that file, and every one of them is on a
     /// disabled line. Its locations in other files are not looked at.
     pub fn smell_disabled(&self, smell: &Smell, path: &str) -> bool {
-        let mut lines = smell.locations.iter().filter(|location| location.pathname == path).map(|location| location.line).peekable();
-        lines.peek().is_some() && lines.all(|line| self.line_disabled(smell.analyser, &smell.smell_type, line))
+        let mut lines = smell
+            .locations
+            .iter()
+            .filter(|location| location.pathname == path)
+            .map(|location| location.line)
+            .peekable();
+        lines.peek().is_some()
+            && lines.all(|line| self.line_disabled(smell.analyser, &smell.smell_type, line))
     }
 
     /// Whether the comments disable the smell `analyser` found with
@@ -123,7 +133,8 @@ impl DisableComments {
         let smell_name = format!("{}/{smell_type}", analyser.name());
         self.disabled_lines.iter().any(|disabled_lines| {
             (disabled_lines.first_line..=disabled_lines.last_line).contains(&line)
-                && [ALL, analyser.name(), smell_name.as_str()].contains(&disabled_lines.name.as_str())
+                && [ALL, analyser.name(), smell_name.as_str()]
+                    .contains(&disabled_lines.name.as_str())
         })
     }
 }
@@ -131,7 +142,10 @@ impl DisableComments {
 /// The directives among the comments in `source`, in source order. Prism
 /// does not parse a file that never mentions `rubycritic:`.
 fn directives_in(source: &[u8], path: &str) -> Result<Vec<Directive>> {
-    if !source.windows(DIRECTIVE_PREFIX.len()).any(|window| window == DIRECTIVE_PREFIX.as_bytes()) {
+    if !source
+        .windows(DIRECTIVE_PREFIX.len())
+        .any(|window| window == DIRECTIVE_PREFIX.as_bytes())
+    {
         return Ok(Vec::new());
     }
     let lines: Vec<&[u8]> = source.split(|&byte| byte == b'\n').collect();
@@ -147,12 +161,18 @@ fn directives_in(source: &[u8], path: &str) -> Result<Vec<Directive>> {
 /// The directive in `comment`, if its text starts with `#`, any
 /// whitespace, then `rubycritic:`.
 fn parse_comment(comment: &Comment, lines: &[&[u8]], path: &str) -> Result<Option<Directive>> {
-    let after_hash = comment.text.strip_prefix('#').unwrap_or(&comment.text).trim_start();
+    let after_hash = comment
+        .text
+        .strip_prefix('#')
+        .unwrap_or(&comment.text)
+        .trim_start();
     let Some(after_prefix) = after_hash.strip_prefix(DIRECTIVE_PREFIX) else {
         return Ok(None);
     };
     let location = format!("{path}:{}", comment.line);
-    let (mode, names_text) = after_prefix.split_once(char::is_whitespace).unwrap_or((after_prefix, ""));
+    let (mode, names_text) = after_prefix
+        .split_once(char::is_whitespace)
+        .unwrap_or((after_prefix, ""));
     let disable = match mode {
         DISABLE => true,
         ENABLE => false,
@@ -165,7 +185,9 @@ fn parse_comment(comment: &Comment, lines: &[&[u8]], path: &str) -> Result<Optio
     };
     let names = parse_names(names_text, &location)?;
     if names.is_empty() {
-        return Err(argument_error(format!("{DIRECTIVE_PREFIX}{mode} in {location} names no smells")));
+        return Err(argument_error(format!(
+            "{DIRECTIVE_PREFIX}{mode} in {location} names no smells"
+        )));
     }
     Ok(Some(Directive {
         line: comment.line as i64,
@@ -195,7 +217,9 @@ fn parse_names(text: &str, location: &str) -> Result<Vec<String>> {
 /// Whether anything but whitespace precedes the comment on its line.
 fn after_code(lines: &[&[u8]], comment: &Comment) -> bool {
     let line = lines.get(comment.line - 1).copied().unwrap_or_default();
-    line[..comment.column.min(line.len())].iter().any(|byte| !byte.is_ascii_whitespace() && *byte != b'\x0b')
+    line[..comment.column.min(line.len())]
+        .iter()
+        .any(|byte| !byte.is_ascii_whitespace() && *byte != b'\x0b')
 }
 
 #[cfg(test)]
@@ -218,15 +242,25 @@ mod tests {
     }
 
     /// The lines from 1 to `last_line` where the comments disable the smell.
-    fn disabled_lines(comments: &DisableComments, analyser: Analyser, smell_type: &str, last_line: i64) -> Vec<i64> {
-        (1..=last_line).filter(|&line| comments.line_disabled(analyser, smell_type, line)).collect()
+    fn disabled_lines(
+        comments: &DisableComments,
+        analyser: Analyser,
+        smell_type: &str,
+        last_line: i64,
+    ) -> Vec<i64> {
+        (1..=last_line)
+            .filter(|&line| comments.line_disabled(analyser, smell_type, line))
+            .collect()
     }
 
     fn smell(analyser: Analyser, smell_type: &str, locations: &[(&str, i64)]) -> Smell {
         Smell {
             context: "A#b".to_string(),
             cost: 0,
-            locations: locations.iter().map(|&(path, line)| Location::new(path, line)).collect(),
+            locations: locations
+                .iter()
+                .map(|&(path, line)| Location::new(path, line))
+                .collect(),
             message: String::new(),
             score: None,
             status: SmellStatus::New,
@@ -238,50 +272,91 @@ mod tests {
     #[test]
     fn a_comment_on_its_own_line_disables_until_enable() {
         let comments = parse("a\n  # rubycritic:disable Flog/HighComplexity\nb\nc\n# rubycritic:enable Flog/HighComplexity\nd\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Flog, "HighComplexity", 6), [2, 3, 4]);
-        assert_eq!(disabled_lines(&comments, Analyser::Flog, "VeryHighComplexity", 6), [] as [i64; 0]);
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flog, "HighComplexity", 6),
+            [2, 3, 4]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flog, "VeryHighComplexity", 6),
+            [] as [i64; 0]
+        );
     }
 
     #[test]
     fn a_comment_on_its_own_line_disables_until_the_end_of_the_file() {
         let comments = parse("a\n# rubycritic:disable Reek\nb\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 3), [2, 3]);
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 3),
+            [2, 3]
+        );
         assert!(comments.line_disabled(Analyser::Reek, "UtilityFunction", 1_000));
         assert!(!comments.line_disabled(Analyser::Flog, "HighComplexity", 3));
     }
 
     #[test]
     fn a_comment_after_code_disables_its_line_only() {
-        let comments = parse("a\ndef b(c) # rubycritic:disable Reek/UtilityFunction, Flog\n  c.to_s\nend\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "UtilityFunction", 4), [2]);
-        assert_eq!(disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4), [2]);
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4), [] as [i64; 0]);
+        let comments =
+            parse("a\ndef b(c) # rubycritic:disable Reek/UtilityFunction, Flog\n  c.to_s\nend\n");
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "UtilityFunction", 4),
+            [2]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4),
+            [2]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4),
+            [] as [i64; 0]
+        );
     }
 
     #[test]
     fn all_covers_every_smell() {
         let comments = parse("# rubycritic:disable all\na\n# rubycritic:enable all\nb\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Flay, "DuplicateCode", 4), [1, 2]);
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4), [1, 2]);
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flay, "DuplicateCode", 4),
+            [1, 2]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4),
+            [1, 2]
+        );
     }
 
     #[test]
     fn enable_all_ends_every_name() {
-        let comments = parse("# rubycritic:disable Flog, Reek/FeatureEnvy\na\n# rubycritic:enable all\nb\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4), [1, 2]);
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4), [1, 2]);
+        let comments =
+            parse("# rubycritic:disable Flog, Reek/FeatureEnvy\na\n# rubycritic:enable all\nb\n");
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4),
+            [1, 2]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4),
+            [1, 2]
+        );
     }
 
     #[test]
     fn enable_ends_only_the_names_it_gives() {
         let comments = parse("# rubycritic:disable Flog,Reek\na\n# rubycritic:enable Reek\nb\n");
-        assert_eq!(disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4), [1, 2, 3, 4]);
-        assert_eq!(disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4), [1, 2]);
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Flog, "HighComplexity", 4),
+            [1, 2, 3, 4]
+        );
+        assert_eq!(
+            disabled_lines(&comments, Analyser::Reek, "FeatureEnvy", 4),
+            [1, 2]
+        );
     }
 
     #[test]
     fn comments_inside_strings_and_other_comments_are_not_directives() {
-        assert_eq!(parse("x = \"# rubycritic:disable Flg\"\n# see rubycritic:disable Flg\n"), DisableComments::default());
+        assert_eq!(
+            parse("x = \"# rubycritic:disable Flg\"\n# see rubycritic:disable Flg\n"),
+            DisableComments::default()
+        );
         assert_eq!(parse("a = 1 # no directive\n"), DisableComments::default());
     }
 
@@ -291,8 +366,10 @@ mod tests {
             message("a\n# rubycritic:disable Flog/HighComplexit\n"),
             "Unknown smell \"Flog/HighComplexit\" in lib/a.rb:2\nDid you mean?  Flog/HighComplexity\n               Flog/VeryHighComplexity"
         );
-        assert!(message("x # rubycritic:enable Reek, Flg\n").starts_with("Unknown smell \"Flg\" in lib/a.rb:1"));
-        assert!(message("# rubycritic:disable Flog because\n").starts_with("Unknown smell \"Flog because\""));
+        assert!(message("x # rubycritic:enable Reek, Flg\n")
+            .starts_with("Unknown smell \"Flg\" in lib/a.rb:1"));
+        assert!(message("# rubycritic:disable Flog because\n")
+            .starts_with("Unknown smell \"Flog because\""));
     }
 
     #[test]
@@ -305,21 +382,47 @@ mod tests {
             message("# rubycritic: disable Flog\n"),
             "Unknown comment \"rubycritic:\" in lib/a.rb:1; expected rubycritic:disable or rubycritic:enable"
         );
-        assert_eq!(message("# rubycritic:disable\n"), "rubycritic:disable in lib/a.rb:1 names no smells");
+        assert_eq!(
+            message("# rubycritic:disable\n"),
+            "rubycritic:disable in lib/a.rb:1 names no smells"
+        );
     }
 
     #[test]
     fn a_smell_is_disabled_when_every_location_in_the_file_is() {
-        let comments = parse("a\n# rubycritic:disable Reek/DuplicateMethodCall\nb\n# rubycritic:enable all\nc\n");
-        assert!(comments.smell_disabled(&smell(Analyser::Reek, "DuplicateMethodCall", &[(PATH, 2), (PATH, 3)]), PATH));
-        assert!(!comments.smell_disabled(&smell(Analyser::Reek, "DuplicateMethodCall", &[(PATH, 3), (PATH, 5)]), PATH));
+        let comments = parse(
+            "a\n# rubycritic:disable Reek/DuplicateMethodCall\nb\n# rubycritic:enable all\nc\n",
+        );
+        assert!(comments.smell_disabled(
+            &smell(
+                Analyser::Reek,
+                "DuplicateMethodCall",
+                &[(PATH, 2), (PATH, 3)]
+            ),
+            PATH
+        ));
+        assert!(!comments.smell_disabled(
+            &smell(
+                Analyser::Reek,
+                "DuplicateMethodCall",
+                &[(PATH, 3), (PATH, 5)]
+            ),
+            PATH
+        ));
     }
 
     #[test]
     fn only_the_locations_in_the_file_count() {
         let comments = parse("# rubycritic:disable Flay\na\n");
-        let duplicate_code = smell(Analyser::Flay, "DuplicateCode", &[(PATH, 2), ("lib/b.rb", 9)]);
+        let duplicate_code = smell(
+            Analyser::Flay,
+            "DuplicateCode",
+            &[(PATH, 2), ("lib/b.rb", 9)],
+        );
         assert!(comments.smell_disabled(&duplicate_code, PATH));
-        assert!(!comments.smell_disabled(&smell(Analyser::Flay, "DuplicateCode", &[("lib/b.rb", 2)]), PATH));
+        assert!(!comments.smell_disabled(
+            &smell(Analyser::Flay, "DuplicateCode", &[("lib/b.rb", 2)]),
+            PATH
+        ));
     }
 }

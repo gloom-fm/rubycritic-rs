@@ -25,18 +25,28 @@ pub fn integer_strict(text: &str) -> Option<i64> {
         (10, lower.as_str())
     };
     let value = parse_digits(digits, radix)?;
-    Some(if negative { value.saturating_neg() } else { value })
+    Some(if negative {
+        value.saturating_neg()
+    } else {
+        value
+    })
 }
 
 /// Digits in `radix` with single underscores between them.
 fn parse_digits(digits: &str, radix: u32) -> Option<i64> {
-    if digits.is_empty() || digits.starts_with('_') || digits.ends_with('_') || digits.contains("__") {
+    if digits.is_empty()
+        || digits.starts_with('_')
+        || digits.ends_with('_')
+        || digits.contains("__")
+    {
         return None;
     }
     let mut value: i64 = 0;
     for c in digits.chars().filter(|c| *c != '_') {
         let digit = c.to_digit(radix)?;
-        value = value.saturating_mul(i64::from(radix)).saturating_add(i64::from(digit));
+        value = value
+            .saturating_mul(i64::from(radix))
+            .saturating_add(i64::from(digit));
     }
     Some(value)
 }
@@ -111,7 +121,12 @@ fn digits_end(text: &str, start: usize) -> usize {
                 i += 1;
                 end = i;
             }
-            b'_' if i > start && bytes[i - 1].is_ascii_digit() && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) => i += 1,
+            b'_' if i > start
+                && bytes[i - 1].is_ascii_digit()
+                && bytes.get(i + 1).is_some_and(u8::is_ascii_digit) =>
+            {
+                i += 1
+            }
             _ => break,
         }
     }
@@ -144,7 +159,11 @@ fn decimal_prefix(text: &str) -> (f64, usize) {
         }
     }
     let cleaned: String = text[..end].chars().filter(|c| *c != '_').collect();
-    let cleaned = if cleaned.starts_with('.') { format!("0{cleaned}") } else { cleaned };
+    let cleaned = if cleaned.starts_with('.') {
+        format!("0{cleaned}")
+    } else {
+        cleaned
+    };
     (cleaned.parse().expect("validated float syntax"), end)
 }
 
@@ -159,7 +178,10 @@ fn hexadecimal_float(text: &str) -> Option<f64> {
         Some((integer, fraction)) => (integer, fraction),
         None => (mantissa, ""),
     };
-    if integer.is_empty() || !integer.chars().all(|c| c.is_ascii_hexdigit()) || !fraction.chars().all(|c| c.is_ascii_hexdigit()) {
+    if integer.is_empty()
+        || !integer.chars().all(|c| c.is_ascii_hexdigit())
+        || !fraction.chars().all(|c| c.is_ascii_hexdigit())
+    {
         return None;
     }
     let mut value = 0.0;
@@ -190,13 +212,26 @@ mod tests {
     #[test]
     fn integer_follows_ruby() {
         let valid: &[(&str, i64)] = &[
-            ("1", 1), (" 12 ", 12), ("+3", 3), ("-4", -4), ("010", 8), ("0x1A", 26), ("0b11", 3), ("0o17", 15),
-            ("0d19", 19), ("1_000", 1000), ("0", 0), ("00", 0), ("0_7", 7),
+            ("1", 1),
+            (" 12 ", 12),
+            ("+3", 3),
+            ("-4", -4),
+            ("010", 8),
+            ("0x1A", 26),
+            ("0b11", 3),
+            ("0o17", 15),
+            ("0d19", 19),
+            ("1_000", 1000),
+            ("0", 0),
+            ("00", 0),
+            ("0_7", 7),
         ];
         for &(text, expected) in valid {
             assert_eq!(integer_strict(text), Some(expected), "Integer({text:?})");
         }
-        for text in ["1__0", "_1", "1_", "1.5", "", " ", "abc", "08", "12abc", "1e3"] {
+        for text in [
+            "1__0", "_1", "1_", "1.5", "", " ", "abc", "08", "12abc", "1e3",
+        ] {
             assert_eq!(integer_strict(text), None, "Integer({text:?})");
         }
     }
@@ -204,13 +239,25 @@ mod tests {
     #[test]
     fn float_follows_ruby() {
         let valid: &[(&str, f64)] = &[
-            ("1", 1.0), ("1.5", 1.5), (" 1.5 ", 1.5), (".5", 0.5), ("1e3", 1000.0), ("1E-2", 0.01), ("1_000.5", 1000.5),
-            ("0x1A", 26.0), ("0x1.8p1", 3.0), ("-2.5", -2.5), ("+.5", 0.5), ("08", 8.0),
+            ("1", 1.0),
+            ("1.5", 1.5),
+            (" 1.5 ", 1.5),
+            (".5", 0.5),
+            ("1e3", 1000.0),
+            ("1E-2", 0.01),
+            ("1_000.5", 1000.5),
+            ("0x1A", 26.0),
+            ("0x1.8p1", 3.0),
+            ("-2.5", -2.5),
+            ("+.5", 0.5),
+            ("08", 8.0),
         ];
         for &(text, expected) in valid {
             assert_eq!(float_strict(text), Some(expected), "Float({text:?})");
         }
-        for text in ["5.", "1__0", "abc", "", "Infinity", "NaN", "1.5x", "1_.5", "1._5", "0b11", "1e", "1e+"] {
+        for text in [
+            "5.", "1__0", "abc", "", "Infinity", "NaN", "1.5x", "1_.5", "1._5", "0b11", "1e", "1e+",
+        ] {
             assert_eq!(float_strict(text), None, "Float({text:?})");
         }
     }
@@ -218,8 +265,18 @@ mod tests {
     #[test]
     fn to_f_follows_ruby() {
         let cases: &[(&str, f64)] = &[
-            ("80", 80.0), ("80abc", 80.0), ("abc", 0.0), ("1e5", 100000.0), ("_1", 0.0), ("1_0", 10.0), (" 7.5", 7.5),
-            (".5", 0.5), ("0x1A", 0.0), ("-3.2e1x", -32.0), ("1__2", 1.0), ("5.", 5.0),
+            ("80", 80.0),
+            ("80abc", 80.0),
+            ("abc", 0.0),
+            ("1e5", 100000.0),
+            ("_1", 0.0),
+            ("1_0", 10.0),
+            (" 7.5", 7.5),
+            (".5", 0.5),
+            ("0x1A", 0.0),
+            ("-3.2e1x", -32.0),
+            ("1__2", 1.0),
+            ("5.", 5.0),
         ];
         for &(text, expected) in cases {
             assert_eq!(to_f(text), expected, "{text:?}.to_f");

@@ -15,20 +15,31 @@ pub struct Default {
 impl Default {
     /// `Default.new(options)`: sets `Config.source_control_system`.
     pub fn new(configuration: &mut Configuration) -> Result<Self> {
-        let source_control_system =
-            SourceControlSystem::create(&configuration.paths, configuration.churn_after.as_deref())?;
+        let source_control_system = SourceControlSystem::create(
+            &configuration.paths,
+            configuration.churn_after.as_deref(),
+        )?;
         configuration.source_control_system = Some(source_control_system);
-        Ok(Default { paths: configuration.paths.clone() })
+        Ok(Default {
+            paths: configuration.paths.clone(),
+        })
     }
 
-    pub fn execute(&mut self, configuration: &mut Configuration, status_reporter: &mut StatusReporter) -> Result<()> {
+    pub fn execute(
+        &mut self,
+        configuration: &mut Configuration,
+        status_reporter: &mut StatusReporter,
+    ) -> Result<()> {
         let analysed_modules = critique(&self.paths, configuration)?;
         report(&analysed_modules, configuration, status_reporter)
     }
 }
 
 /// `critique`: the analysed modules, with the statuses of their smells.
-pub fn critique(paths: &[String], configuration: &mut Configuration) -> Result<AnalysedModulesCollection> {
+pub fn critique(
+    paths: &[String],
+    configuration: &mut Configuration,
+) -> Result<AnalysedModulesCollection> {
     let mut analysed_modules = analysers::run(paths, configuration)?;
     revision_comparator::set_statuses(paths, &mut analysed_modules, configuration)?;
     Ok(analysed_modules)

@@ -8,7 +8,8 @@ use crate::error::{Error, Result};
 use crate::ruby_file::file_join;
 
 /// `PERFORCE_FSTAT_OPTS`.
-const PERFORCE_FSTAT_OPTS: &str = "-F \"clientFile=*.rb\" -T clientFile,headRev,headTime,headChange,action";
+const PERFORCE_FSTAT_OPTS: &str =
+    "-F \"clientFile=*.rb\" -T clientFile,headRev,headTime,headChange,action";
 
 /// `PerforceStats`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -54,8 +55,13 @@ fn in_client_directory() -> Result<bool> {
         })
         .collect();
     match (info.first(), info.get(1)) {
-        (Some(client_directory), Some(current_directory)) => Ok(child(client_directory, current_directory)),
-        _ => Err(Error::exception("NoMethodError", "undefined method 'size' for nil")),
+        (Some(client_directory), Some(current_directory)) => {
+            Ok(child(client_directory, current_directory))
+        }
+        _ => Err(Error::exception(
+            "NoMethodError",
+            "undefined method 'size' for nil",
+        )),
     }
 }
 
@@ -94,14 +100,24 @@ impl Perforce {
 
     /// `revisions_count(path)`: the head revision.
     pub fn revisions_count(&mut self, path: &str) -> Result<i64> {
-        Ok(self.stats_for(path)?.revision.as_deref().map_or(0, crate::ruby_string::to_i))
+        Ok(self
+            .stats_for(path)?
+            .revision
+            .as_deref()
+            .map_or(0, crate::ruby_string::to_i))
     }
 
     /// `date_of_last_commit(path)`: the head time in the local time zone.
     pub fn date_of_last_commit(&mut self, path: &str) -> Result<String> {
         let last_commit = self.stats_for(path)?.last_commit;
-        let Some(seconds) = last_commit.as_deref().and_then(|text| text.trim().parse::<i64>().ok()) else {
-            return Err(Error::exception("ArgumentError", "invalid date or strptime format - `' `%s'"));
+        let Some(seconds) = last_commit
+            .as_deref()
+            .and_then(|text| text.trim().parse::<i64>().ok())
+        else {
+            return Err(Error::exception(
+                "ArgumentError",
+                "invalid date or strptime format - `' `%s'",
+            ));
         };
         Ok(local_time(seconds))
     }
@@ -114,8 +130,14 @@ impl Perforce {
     /// `head_reference`: the highest head change.
     pub fn head_reference(&mut self) -> Result<Option<String>> {
         let mut best: Option<&String> = None;
-        for head in self.perforce_files()?.values().filter_map(|stats| stats.head.as_ref()) {
-            if best.is_none_or(|best| crate::ruby_string::to_i(head) > crate::ruby_string::to_i(best)) {
+        for head in self
+            .perforce_files()?
+            .values()
+            .filter_map(|stats| stats.head.as_ref())
+        {
+            if best
+                .is_none_or(|best| crate::ruby_string::to_i(head) > crate::ruby_string::to_i(best))
+            {
                 best = Some(head);
             }
         }
@@ -126,7 +148,10 @@ impl Perforce {
 /// `Perforce.build_file_cache`: the `p4 fstat` records, separated by blank
 /// lines.
 fn build_file_cache() -> Result<HashMap<String, PerforceStats>> {
-    let output = backticks(&format!("p4 fstat {PERFORCE_FSTAT_OPTS} {}...", current_directory()?))?;
+    let output = backticks(&format!(
+        "p4 fstat {PERFORCE_FSTAT_OPTS} {}...",
+        current_directory()?
+    ))?;
     let mut file_cache = HashMap::new();
     let mut lines: Vec<&str> = Vec::new();
     for line in output.stdout.split_inclusive('\n') {
@@ -142,7 +167,10 @@ fn build_file_cache() -> Result<HashMap<String, PerforceStats>> {
     Ok(file_cache)
 }
 
-fn insert_file_cache(file_cache: &mut HashMap<String, PerforceStats>, lines: &mut Vec<&str>) -> Result<()> {
+fn insert_file_cache(
+    file_cache: &mut HashMap<String, PerforceStats>,
+    lines: &mut Vec<&str>,
+) -> Result<()> {
     let stats = compute_cache_lines(lines)?;
     file_cache.insert(stats.filename.clone(), stats);
     lines.clear();
@@ -152,9 +180,15 @@ fn insert_file_cache(file_cache: &mut HashMap<String, PerforceStats>, lines: &mu
 /// `Perforce.compute_cache_lines(lines)`: each line's words after the
 /// first, as key and value pairs.
 fn compute_cache_lines(lines: &[&str]) -> Result<PerforceStats> {
-    let words: Vec<&str> = lines.iter().flat_map(|line| line.split_whitespace().skip(1)).collect();
+    let words: Vec<&str> = lines
+        .iter()
+        .flat_map(|line| line.split_whitespace().skip(1))
+        .collect();
     if !words.len().is_multiple_of(2) {
-        return Err(Error::exception("ArgumentError", "odd number of arguments for Hash"));
+        return Err(Error::exception(
+            "ArgumentError",
+            "odd number of arguments for Hash",
+        ));
     }
     let mut fields: HashMap<&str, &str> = HashMap::new();
     for pair in words.chunks(2) {
@@ -174,7 +208,10 @@ fn compute_cache_lines(lines: &[&str]) -> Result<PerforceStats> {
 
 /// `Perforce.key_file(source_file_path)`.
 fn key_file(source_file_path: &str) -> Result<String> {
-    Ok(normalized_file_path(&file_join(&current_directory()?, source_file_path)))
+    Ok(normalized_file_path(&file_join(
+        &current_directory()?,
+        source_file_path,
+    )))
 }
 
 /// `Perforce.normalized_file_path(file_path)`.
@@ -209,7 +246,12 @@ mod tests {
 
     #[test]
     fn fstat_records_become_stats() {
-        let lines = ["... clientFile C:\\Work\\App.rb\n", "... headRev 4\n", "... headChange 17\n", "... action edit\n"];
+        let lines = [
+            "... clientFile C:\\Work\\App.rb\n",
+            "... headRev 4\n",
+            "... headChange 17\n",
+            "... action edit\n",
+        ];
         let stats = compute_cache_lines(&lines).unwrap();
         assert_eq!(stats.filename, "c:/work/app.rb");
         assert_eq!(stats.revision.as_deref(), Some("4"));

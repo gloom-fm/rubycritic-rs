@@ -89,7 +89,11 @@ impl Configuration {
             value if !value.is_truthy() => vec![".".to_string()],
             value => find_directories(value)?,
         };
-        let formats = if options.formats.is_empty() { vec![Some(Format::Html)] } else { options.formats.clone() };
+        let formats = if options.formats.is_empty() {
+            vec![Some(Format::Html)]
+        } else {
+            options.formats.clone()
+        };
         let ruby_version = ruby_version::ruby_version(current_directory)
             .map_err(|error| Error::Abort(format!("rubycritic: {error}")))?;
         Ok(Configuration {
@@ -142,7 +146,9 @@ impl Configuration {
     }
 
     pub fn source_control_system(&self) -> &SourceControlSystem {
-        self.source_control_system.as_ref().expect("Command::Default sets the source control system")
+        self.source_control_system
+            .as_ref()
+            .expect("Command::Default sets the source control system")
     }
 }
 
@@ -156,7 +162,10 @@ fn root(value: &Value) -> Result<String> {
 }
 
 fn no_implicit_conversion(value: &Value, to: &str) -> Error {
-    Error::exception("TypeError", format!("no implicit conversion of {} into {to}", value.class_name()))
+    Error::exception(
+        "TypeError",
+        format!("no implicit conversion of {} into {to}", value.class_name()),
+    )
 }
 
 /// `options[:threshold_score].to_i`.
@@ -165,9 +174,10 @@ fn to_i(value: &Value) -> Result<i64> {
         Value::Nil => Ok(0),
         Value::Int(value) => Ok(*value),
         Value::Float(value) if value.is_finite() => Ok(value.trunc() as i64),
-        Value::Float(value) => {
-            Err(Error::exception("FloatDomainError", crate::ruby_float::float_to_s(*value)))
-        }
+        Value::Float(value) => Err(Error::exception(
+            "FloatDomainError",
+            crate::ruby_float::float_to_s(*value),
+        )),
         Value::Str(text) => Ok(crate::ruby_string::to_i(text)),
         other => Err(undefined_method("to_i", other)),
     }
@@ -179,7 +189,10 @@ pub(crate) fn undefined_method(method: &str, value: &Value) -> Error {
         Value::Bool(value) => value.to_string(),
         other => format!("an instance of {}", other.class_name()),
     };
-    Error::exception("NoMethodError", format!("undefined method '{method}' for {receiver}"))
+    Error::exception(
+        "NoMethodError",
+        format!("undefined method '{method}' for {receiver}"),
+    )
 }
 
 /// A branch name from `.rubycritic.yml` or the command line, interpolated
@@ -200,7 +213,11 @@ fn find_directories(paths: &Value) -> Result<Vec<String>> {
             return Err(undefined_method("include?", path));
         };
         if path.contains("**") {
-            expanded.extend(glob(path).into_iter().filter(|found| Path::new(found).is_dir() && !found.starts_with("tmp")));
+            expanded.extend(
+                glob(path)
+                    .into_iter()
+                    .filter(|found| Path::new(found).is_dir() && !found.starts_with("tmp")),
+            );
         } else {
             expanded.push(path.clone());
         }

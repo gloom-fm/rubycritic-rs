@@ -81,7 +81,10 @@ impl Smell {
         Json::Object(vec![
             ("context".to_string(), Json::from(self.context.as_str())),
             ("cost".to_string(), Json::Integer(self.cost)),
-            ("locations".to_string(), Json::Array(self.locations.iter().map(Location::to_json).collect())),
+            (
+                "locations".to_string(),
+                Json::Array(self.locations.iter().map(Location::to_json).collect()),
+            ),
             ("message".to_string(), Json::from(self.message.as_str())),
             ("score".to_string(), Json::from(self.score)),
             ("status".to_string(), Json::from(self.status.name())),
@@ -93,7 +96,10 @@ impl Smell {
     pub fn doc_url(&self) -> String {
         match self.analyser {
             Analyser::Reek => {
-                format!("https://github.com/troessner/reek/blob/master/docs/{}.md", dasherized(&self.smell_type))
+                format!(
+                    "https://github.com/troessner/reek/blob/master/docs/{}.md",
+                    dasherized(&self.smell_type)
+                )
             }
             Analyser::Flay => FLAY_DOCS_URL.to_string(),
             Analyser::Flog => FLOG_DOCS_URL.to_string(),

@@ -12,7 +12,10 @@ use rubycritic_core::source_locator::{SourceLocator, SourceLocatorOptions};
 /// `.rb`.
 fn source_locator(paths: &[&str]) -> SourceLocator {
     let paths: Vec<String> = paths.iter().map(|path| path.to_string()).collect();
-    let options = SourceLocatorOptions { ruby_extensions: vec![".rb".to_string()], deduplicate_symlinks: false };
+    let options = SourceLocatorOptions {
+        ruby_extensions: vec![".rb".to_string()],
+        deduplicate_symlinks: false,
+    };
     SourceLocator::new(&paths, &options).expect("paths are readable")
 }
 
@@ -29,20 +32,32 @@ fn an_empty_path_gives_an_empty_collection() {
 #[test]
 fn a_list_of_files_registers_one_module_per_existent_file() {
     let _directory = ChangedDirectory::to(project_path());
-    let paths = ["test/samples/doesnt_exist.rb", "test/samples/no_methods.rb", "test/samples/empty.rb"];
+    let paths = [
+        "test/samples/doesnt_exist.rb",
+        "test/samples/no_methods.rb",
+        "test/samples/empty.rb",
+    ];
     assert_eq!(collection(&paths).iter().count(), 2);
 }
 
 #[test]
 fn a_directory_registers_all_files_recursively() {
     let _directory = ChangedDirectory::to(project_path());
-    assert_eq!(collection(&["test/samples/"]).iter().count(), glob("test/samples/**/*.rb").len());
+    assert_eq!(
+        collection(&["test/samples/"]).iter().count(),
+        glob("test/samples/**/*.rb").len()
+    );
 }
 
 #[test]
 fn redundant_paths_give_a_redundant_collection() {
     let _directory = ChangedDirectory::to(project_path());
-    assert_eq!(collection(&["test/samples/flog", "test/samples/flog/complex.rb"]).iter().count(), 3);
+    assert_eq!(
+        collection(&["test/samples/flog", "test/samples/flog/complex.rb"])
+            .iter()
+            .count(),
+        3
+    );
 }
 
 #[test]
@@ -57,8 +72,10 @@ fn pre_existing_modules_keep_their_values() {
         methods_count: 2,
         ..AnalysedModule::new("test/samples/empty.rb")
     }];
-    let collection =
-        AnalysedModulesCollection::from_modules(&source_locator(&["test/samples/empty.rb"]), &analysed_modules);
+    let collection = AnalysedModulesCollection::from_modules(
+        &source_locator(&["test/samples/empty.rb"]),
+        &analysed_modules,
+    );
 
     assert_eq!(collection.iter().count(), 1);
     let analysed_module = collection.iter().next().unwrap();
@@ -73,15 +90,32 @@ fn pre_existing_modules_keep_their_values() {
 fn where_finds_the_modules_with_the_paths_given() {
     let _directory = ChangedDirectory::to(project_path());
     let analysed_modules = [
-        AnalysedModule { name: "Empty".to_string(), ..AnalysedModule::new("test/samples/empty.rb") },
-        AnalysedModule { name: "Unparsable".to_string(), ..AnalysedModule::new("test/samples/no_methods.rb") },
+        AnalysedModule {
+            name: "Empty".to_string(),
+            ..AnalysedModule::new("test/samples/empty.rb")
+        },
+        AnalysedModule {
+            name: "Unparsable".to_string(),
+            ..AnalysedModule::new("test/samples/no_methods.rb")
+        },
     ];
     let paths = ["test/samples/empty.rb", "test/samples/no_methods.rb"];
-    let collection = AnalysedModulesCollection::from_modules(&source_locator(&paths), &analysed_modules);
+    let collection =
+        AnalysedModulesCollection::from_modules(&source_locator(&paths), &analysed_modules);
 
     assert_eq!(collection.iter().count(), 2);
-    assert_eq!(collection.where_paths(&["test/samples/empty.rb".to_string()]).len(), 1);
-    assert_eq!(collection.where_paths(&["test/samples/no_methods.rb".to_string()]).len(), 1);
+    assert_eq!(
+        collection
+            .where_paths(&["test/samples/empty.rb".to_string()])
+            .len(),
+        1
+    );
+    assert_eq!(
+        collection
+            .where_paths(&["test/samples/no_methods.rb".to_string()])
+            .len(),
+        1
+    );
 }
 
 #[test]

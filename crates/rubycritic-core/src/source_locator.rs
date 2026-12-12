@@ -43,7 +43,9 @@ impl SourceLocator {
         if options.deduplicate_symlinks {
             path_list = deduplicate_symlinks(path_list)?;
         }
-        Ok(SourceLocator { pathnames: path_list.iter().map(|path| cleanpath(path)).collect() })
+        Ok(SourceLocator {
+            pathnames: path_list.iter().map(|path| cleanpath(path)).collect(),
+        })
     }
 
     /// `pathnames` (and `paths`, their strings).
@@ -59,12 +61,17 @@ impl SourceLocator {
 
 /// `ruby_file?(path)`: a Ruby extension, or the shebang in the first line.
 fn is_ruby_file(path: &str, ruby_extensions: &[String]) -> io::Result<bool> {
-    if ruby_extensions.iter().any(|extension| extension == extname(path)) {
+    if ruby_extensions
+        .iter()
+        .any(|extension| extension == extname(path))
+    {
         return Ok(true);
     }
     let mut first_line = Vec::new();
     io::BufReader::new(std::fs::File::open(path)?).read_until(b'\n', &mut first_line)?;
-    Ok(first_line.windows(RUBY_SHEBANG.len()).any(|window| window == RUBY_SHEBANG.as_bytes()))
+    Ok(first_line
+        .windows(RUBY_SHEBANG.len())
+        .any(|window| window == RUBY_SHEBANG.as_bytes()))
 }
 
 /// `deduplicate_symlinks`: symbolic links sorted after the other files (by
@@ -75,11 +82,15 @@ fn deduplicate_symlinks(path_list: Vec<String>) -> io::Result<Vec<String>> {
         .iter()
         .enumerate()
         .map(|(index, path)| {
-            let is_symlink = std::fs::symlink_metadata(cleanpath(path)).is_ok_and(|metadata| metadata.file_type().is_symlink());
+            let is_symlink = std::fs::symlink_metadata(cleanpath(path))
+                .is_ok_and(|metadata| metadata.file_type().is_symlink());
             (u64::from(is_symlink), index)
         })
         .collect();
-    ruby_qsort(&mut keyed, |a: &(u64, usize), b: &(u64, usize)| -> Ordering { a.0.cmp(&b.0) });
+    ruby_qsort(
+        &mut keyed,
+        |a: &(u64, usize), b: &(u64, usize)| -> Ordering { a.0.cmp(&b.0) },
+    );
 
     let mut seen = std::collections::HashSet::new();
     let mut deduplicated = Vec::new();

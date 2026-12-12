@@ -59,7 +59,10 @@ pub fn project_copy(name: &str) -> PathBuf {
     }
     std::fs::create_dir_all(directory.join("test")).unwrap();
     let directory = std::fs::canonicalize(directory).unwrap();
-    copy_directory(&project_directory().join("test/samples"), &directory.join("test/samples"));
+    copy_directory(
+        &project_directory().join("test/samples"),
+        &directory.join("test/samples"),
+    );
     for report in REPORTS {
         let path = directory.join("test/samples").join(report);
         if path.is_dir() {
@@ -68,7 +71,11 @@ pub fn project_copy(name: &str) -> PathBuf {
             std::fs::remove_file(path).unwrap();
         }
     }
-    std::fs::copy(project_directory().join(".reek.yml"), directory.join(".reek.yml")).unwrap();
+    std::fs::copy(
+        project_directory().join(".reek.yml"),
+        directory.join(".reek.yml"),
+    )
+    .unwrap();
     directory
 }
 
@@ -94,7 +101,8 @@ fn copy_directory(from: &Path, to: &Path) {
 pub fn configuration(argv: &[&str]) -> Configuration {
     let argv = argv.iter().map(|word| word.to_string()).collect();
     let options = options::parse(argv, false, Path::new("no-rubycritic.yml")).unwrap();
-    let mut configuration = Configuration::set(&options, &std::env::current_dir().unwrap()).unwrap();
+    let mut configuration =
+        Configuration::set(&options, &std::env::current_dir().unwrap()).unwrap();
     configuration.source_control_system = Some(SourceControlSystem::Double);
     configuration
 }

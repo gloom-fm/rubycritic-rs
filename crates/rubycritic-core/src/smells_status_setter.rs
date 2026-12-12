@@ -43,8 +43,11 @@ mod tests {
     #[test]
     fn only_the_first_equal_smell_becomes_old() {
         let before = vec![smell("A#a", SmellStatus::New)];
-        let (mut first, mut second, mut other) =
-            (smell("A#a", SmellStatus::New), smell("A#a", SmellStatus::New), smell("B#b", SmellStatus::Old));
+        let (mut first, mut second, mut other) = (
+            smell("A#a", SmellStatus::New),
+            smell("A#a", SmellStatus::New),
+            smell("B#b", SmellStatus::Old),
+        );
         set(&before, &mut [&mut first, &mut second, &mut other]);
         assert_eq!(first.status, SmellStatus::Old);
         assert_eq!(second.status, SmellStatus::New);

@@ -27,7 +27,13 @@ pub fn ruby_qsort<T, F: FnMut(&T, &T) -> Ordering>(elements: &mut [T], mut compa
     ) -> c_int {
         // SAFETY: qsort_r passes pointers to elements of the slice and the
         // closure given below.
-        let (compare, a, b) = unsafe { (&mut *(argument as *mut F), &*(a as *const T), &*(b as *const T)) };
+        let (compare, a, b) = unsafe {
+            (
+                &mut *(argument as *mut F),
+                &*(a as *const T),
+                &*(b as *const T),
+            )
+        };
         compare(a, b) as c_int
     }
 
@@ -61,12 +67,16 @@ mod tests {
     /// every key: the 1-based positions.
     #[test]
     fn keeps_the_order_of_equal_elements() {
-        let mut entries: Vec<(f64, usize)> = (1..=40u32).map(|i| (-f64::from(i % 3), i as usize)).collect();
-        ruby_qsort(&mut entries, |a, b| a.0.partial_cmp(&b.0).unwrap_or(Ordering::Equal));
+        let mut entries: Vec<(f64, usize)> = (1..=40u32)
+            .map(|i| (-f64::from(i % 3), i as usize))
+            .collect();
+        ruby_qsort(&mut entries, |a, b| {
+            a.0.partial_cmp(&b.0).unwrap_or(Ordering::Equal)
+        });
         let positions: Vec<usize> = entries.into_iter().map(|(_, position)| position).collect();
         let expected = [
-            2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 37, 40, 3, 6,
-            9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39,
+            2, 5, 8, 11, 14, 17, 20, 23, 26, 29, 32, 35, 38, 1, 4, 7, 10, 13, 16, 19, 22, 25, 28,
+            31, 34, 37, 40, 3, 6, 9, 12, 15, 18, 21, 24, 27, 30, 33, 36, 39,
         ];
         assert_eq!(positions, expected);
     }

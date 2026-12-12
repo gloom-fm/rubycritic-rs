@@ -13,12 +13,18 @@ pub struct Location {
 
 impl Location {
     pub fn new(path: impl Into<String>, line: i64) -> Self {
-        Location { pathname: path.into(), line }
+        Location {
+            pathname: path.into(),
+            line,
+        }
     }
 
     /// `Location.new(path, line)` with `line` a String: `line.to_i`.
     pub fn with_line_text(path: impl Into<String>, line: &str) -> Self {
-        Location { pathname: path.into(), line: crate::ruby_string::to_i(line) }
+        Location {
+            pathname: path.into(),
+            line: crate::ruby_string::to_i(line),
+        }
     }
 
     /// `file_name`: the basename without its extension.
@@ -57,7 +63,10 @@ impl PartialOrd for Location {
 /// `Pathname#<=>`: byte by byte, with `/` lower than any other byte.
 pub fn pathname_cmp(a: &str, b: &str) -> Ordering {
     let key = |byte: &u8| if *byte == b'/' { 0 } else { *byte };
-    a.as_bytes().iter().map(key).cmp(b.as_bytes().iter().map(key))
+    a.as_bytes()
+        .iter()
+        .map(key)
+        .cmp(b.as_bytes().iter().map(key))
 }
 
 #[cfg(test)]
@@ -69,9 +78,20 @@ mod tests {
         assert_eq!(pathname_cmp("a/b", "a-b"), Ordering::Less);
         assert_eq!(pathname_cmp("a", "a/b"), Ordering::Less);
         assert_eq!(pathname_cmp("ab", "a/b"), Ordering::Greater);
-        let mut locations = vec![Location::new("lib/a-b.rb", 1), Location::new("lib/a/b.rb", 9), Location::new("lib/a/b.rb", 2)];
+        let mut locations = vec![
+            Location::new("lib/a-b.rb", 1),
+            Location::new("lib/a/b.rb", 9),
+            Location::new("lib/a/b.rb", 2),
+        ];
         locations.sort();
-        assert_eq!(locations, [Location::new("lib/a/b.rb", 2), Location::new("lib/a/b.rb", 9), Location::new("lib/a-b.rb", 1)]);
+        assert_eq!(
+            locations,
+            [
+                Location::new("lib/a/b.rb", 2),
+                Location::new("lib/a/b.rb", 9),
+                Location::new("lib/a-b.rb", 1)
+            ]
+        );
     }
 
     #[test]

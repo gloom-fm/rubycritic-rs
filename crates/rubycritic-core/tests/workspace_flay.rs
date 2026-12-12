@@ -5,7 +5,9 @@ mod analysers_common;
 
 use std::path::Path;
 
-use analysers_common::{configuration, lock_process_state, project_path, TempDir, WorkingDirectory};
+use analysers_common::{
+    configuration, lock_process_state, project_path, TempDir, WorkingDirectory,
+};
 use rubycritic_core::analysers::flay_smells::FlaySmells;
 use rubycritic_core::analysers::{source_locator, source_locator_options};
 use rubycritic_core::core::{AnalysedModulesCollection, Smell};
@@ -30,10 +32,16 @@ impl Workspace {
             std::fs::copy(project_path().join(sample), directory.path.join(sample)).unwrap();
         }
         if flayignore {
-            std::fs::copy(project_path().join("test/samples/flay/.flayignore"), directory.path.join(".flayignore"))
-                .unwrap();
+            std::fs::copy(
+                project_path().join("test/samples/flay/.flayignore"),
+                directory.path.join(".flayignore"),
+            )
+            .unwrap();
         }
-        Workspace { _working_directory: WorkingDirectory::change_to(&directory.path), directory }
+        Workspace {
+            _working_directory: WorkingDirectory::change_to(&directory.path),
+            directory,
+        }
     }
 
     fn write(&self, path: &str, source: &str) {
@@ -47,9 +55,15 @@ impl Workspace {
 /// `analysers::run` would make for the default paths.
 fn flay_smells_run() -> AnalysedModulesCollection {
     let configuration = configuration();
-    let source_locator = source_locator(&configuration.paths, &source_locator_options(&configuration)).unwrap();
+    let source_locator = source_locator(
+        &configuration.paths,
+        &source_locator_options(&configuration),
+    )
+    .unwrap();
     let mut analysed_modules = AnalysedModulesCollection::new(&source_locator);
-    FlaySmells::new(&analysed_modules, &configuration).unwrap().run(&mut analysed_modules);
+    FlaySmells::new(&analysed_modules, &configuration)
+        .unwrap()
+        .run(&mut analysed_modules);
     analysed_modules
 }
 
@@ -62,8 +76,18 @@ fn assert_matches_flay_smells(workspace_flay: &WorkspaceFlay) {
     assert!(!analysed_modules.modules.is_empty());
     for analysed_module in &analysed_modules.modules {
         let result = workspace_flay.result(analysed_module.path());
-        assert_eq!(smells_json(&result.smells), smells_json(&analysed_module.smells), "{}", analysed_module.path());
-        assert_eq!(result.duplication, analysed_module.duplication, "{}", analysed_module.path());
+        assert_eq!(
+            smells_json(&result.smells),
+            smells_json(&analysed_module.smells),
+            "{}",
+            analysed_module.path()
+        );
+        assert_eq!(
+            result.duplication,
+            analysed_module.duplication,
+            "{}",
+            analysed_module.path()
+        );
     }
 }
 
@@ -115,7 +139,10 @@ fn a_save_that_changes_no_result_names_no_file() {
     let workspace = Workspace::new("workspace-flay-unchanged", false);
     let mut workspace_flay = WorkspaceFlay::new(&configuration()).unwrap();
 
-    workspace.write(SMELLY2, &format!("{}# a comment\n", std::fs::read_to_string(SMELLY2).unwrap()));
+    workspace.write(
+        SMELLY2,
+        &format!("{}# a comment\n", std::fs::read_to_string(SMELLY2).unwrap()),
+    );
 
     assert_eq!(workspace_flay.save(SMELLY2).unwrap(), Vec::<String>::new());
 }
@@ -127,11 +154,19 @@ fn a_save_adds_the_files_created_since_the_last_listing() {
     let mut workspace_flay = WorkspaceFlay::new(&configuration()).unwrap();
     let new_file = "lib/gordon.rb";
 
-    workspace.write(new_file, &std::fs::read_to_string(SMELLY2).unwrap().replace("Ramsay", "Gordon"));
+    workspace.write(
+        new_file,
+        &std::fs::read_to_string(SMELLY2)
+            .unwrap()
+            .replace("Ramsay", "Gordon"),
+    );
     let changed = workspace_flay.save(new_file).unwrap();
 
     assert!(changed.contains(&new_file.to_string()));
-    assert_ne!(workspace_flay.result(new_file).duplication, FlayResult::default().duplication);
+    assert_ne!(
+        workspace_flay.result(new_file).duplication,
+        FlayResult::default().duplication
+    );
     assert_matches_flay_smells(&workspace_flay);
 }
 

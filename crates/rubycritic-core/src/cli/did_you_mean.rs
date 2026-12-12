@@ -16,7 +16,10 @@ pub fn correct(dictionary: &[&str], input: &str) -> Vec<String> {
         .filter(|word| *word != input)
         .collect();
     // `sort_by!` on Float keys, then `reverse!`.
-    let keys: Vec<f64> = words.iter().map(|word| jaro_winkler_distance(word, &normalized_input)).collect();
+    let keys: Vec<f64> = words
+        .iter()
+        .map(|word| jaro_winkler_distance(word, &normalized_input))
+        .collect();
     let order = sort_by_numeric_keys(&keys);
     words = order.into_iter().rev().map(|index| words[index]).collect();
 
@@ -162,9 +165,23 @@ mod tests {
     use super::*;
 
     const LONG: &[&str] = &[
-        "path", "branch", "maximum-decrease", "format", "custom-format", "minimum-score", "churn-after", "mode-ci",
-        "deduplicate-symlinks", "suppress-ratings", "no-browser", "coverage-path", "help", "*-completion-bash",
-        "*-completion-zsh", "version", "",
+        "path",
+        "branch",
+        "maximum-decrease",
+        "format",
+        "custom-format",
+        "minimum-score",
+        "churn-after",
+        "mode-ci",
+        "deduplicate-symlinks",
+        "suppress-ratings",
+        "no-browser",
+        "coverage-path",
+        "help",
+        "*-completion-bash",
+        "*-completion-zsh",
+        "version",
+        "",
     ];
 
     #[test]
@@ -174,6 +191,9 @@ mod tests {
         assert_eq!(correct(LONG, "no-brower"), ["no-browser"]);
         assert!(correct(LONG, "bogus").is_empty());
         assert!(correct(LONG, "x").is_empty());
-        assert_eq!(message_for(&["branch".to_string()]), "\nDid you mean?  branch");
+        assert_eq!(
+            message_for(&["branch".to_string()]),
+            "\nDid you mean?  branch"
+        );
     }
 }

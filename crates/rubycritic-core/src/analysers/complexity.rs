@@ -13,7 +13,9 @@ pub struct Complexity {
 
 impl Complexity {
     pub fn new(configuration: &Configuration) -> Result<Self> {
-        Ok(Complexity { flog: Flog::new(configuration)? })
+        Ok(Complexity {
+            flog: Flog::new(configuration)?,
+        })
     }
 
     pub fn run(&mut self, analysed_modules: &mut AnalysedModulesCollection) -> Result<()> {

@@ -21,8 +21,12 @@ pub enum RubyVersionError {
 impl std::fmt::Display for RubyVersionError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            RubyVersionError::Read { path, error } => write!(formatter, "cannot read {}: {error}", path.display()),
-            RubyVersionError::Empty { path } => write!(formatter, "{} names no Ruby version", path.display()),
+            RubyVersionError::Read { path, error } => {
+                write!(formatter, "cannot read {}: {error}", path.display())
+            }
+            RubyVersionError::Empty { path } => {
+                write!(formatter, "{} names no Ruby version", path.display())
+            }
         }
     }
 }
@@ -34,11 +38,17 @@ impl std::error::Error for RubyVersionError {}
 /// (`ruby-3.3.6` gives `3.3.6`). [`LATEST`] when there is no such file or
 /// the word does not start with a digit.
 pub fn ruby_version(directory: &Path) -> Result<String, RubyVersionError> {
-    let Some(path) = directory.ancestors().map(|ancestor| ancestor.join(RUBY_VERSION_FILE)).find(|path| path.is_file())
+    let Some(path) = directory
+        .ancestors()
+        .map(|ancestor| ancestor.join(RUBY_VERSION_FILE))
+        .find(|path| path.is_file())
     else {
         return Ok(LATEST.to_string());
     };
-    let text = std::fs::read_to_string(&path).map_err(|error| RubyVersionError::Read { path: path.clone(), error })?;
+    let text = std::fs::read_to_string(&path).map_err(|error| RubyVersionError::Read {
+        path: path.clone(),
+        error,
+    })?;
     let Some(word) = text.split_whitespace().next() else {
         return Err(RubyVersionError::Empty { path });
     };
@@ -55,7 +65,10 @@ mod tests {
     use super::*;
 
     fn directory(name: &str) -> PathBuf {
-        let directory = std::env::temp_dir().join(format!("rubycritic-ruby-version-{name}-{}", std::process::id()));
+        let directory = std::env::temp_dir().join(format!(
+            "rubycritic-ruby-version-{name}-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(directory.join("lib/deep")).unwrap();
         directory
     }
@@ -65,7 +78,11 @@ mod tests {
         let root = directory("nearest");
         std::fs::write(root.join(RUBY_VERSION_FILE), "ruby-3.3.6\n").unwrap();
         assert_eq!(ruby_version(&root.join("lib/deep")).unwrap(), "3.3.6");
-        std::fs::write(root.join("lib").join(RUBY_VERSION_FILE), "3.4.1 # comment\n").unwrap();
+        std::fs::write(
+            root.join("lib").join(RUBY_VERSION_FILE),
+            "3.4.1 # comment\n",
+        )
+        .unwrap();
         assert_eq!(ruby_version(&root.join("lib/deep")).unwrap(), "3.4.1");
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -84,7 +101,10 @@ mod tests {
     fn an_empty_file_is_an_error() {
         let root = directory("empty");
         std::fs::write(root.join(RUBY_VERSION_FILE), "\n").unwrap();
-        assert!(matches!(ruby_version(&root), Err(RubyVersionError::Empty { .. })));
+        assert!(matches!(
+            ruby_version(&root),
+            Err(RubyVersionError::Empty { .. })
+        ));
         std::fs::remove_dir_all(root).unwrap();
     }
 }

@@ -20,21 +20,25 @@ pub fn set_statuses(
     analysed_modules_now: &mut AnalysedModulesCollection,
     configuration: &mut Configuration,
 ) -> Result<()> {
-    let source_control_system =
-        configuration.source_control_system.as_mut().expect("Command::Default sets the source control system");
+    let source_control_system = configuration
+        .source_control_system
+        .as_mut()
+        .expect("Command::Default sets the source control system");
     if !source_control_system.revision()? {
         return Ok(());
     }
-    let head_reference = source_control_system
-        .head_reference()?
-        .ok_or_else(|| Error::exception("TypeError", "no implicit conversion of nil into String"))?;
+    let head_reference = source_control_system.head_reference()?.ok_or_else(|| {
+        Error::exception("TypeError", "no implicit conversion of nil into String")
+    })?;
     let file = revision_file(&configuration.root, paths, &head_reference);
     if !Path::new(&file).is_file() {
         return Ok(());
     }
     let smells_before = serializer::load(Path::new(&file))?;
-    let mut smells_now: Vec<&mut Smell> =
-        analysed_modules_now.iter_mut().flat_map(|analysed_module| analysed_module.smells.iter_mut()).collect();
+    let mut smells_now: Vec<&mut Smell> = analysed_modules_now
+        .iter_mut()
+        .flat_map(|analysed_module| analysed_module.smells.iter_mut())
+        .collect();
     smells_status_setter::set(&smells_before, &mut smells_now);
     Ok(())
 }
@@ -47,5 +51,7 @@ fn revision_file(root: &str, paths: &[String], head_reference: &str) -> String {
     let paths_digest = format!("{:08x}", crc32fast::hash(paths.join("\0").as_bytes()));
     [SNAPSHOTS_DIR_NAME, VERSION, &paths_digest, head_reference]
         .iter()
-        .fold(root.to_string(), |path, component| file_join(&path, component))
+        .fold(root.to_string(), |path, component| {
+            file_join(&path, component)
+        })
 }

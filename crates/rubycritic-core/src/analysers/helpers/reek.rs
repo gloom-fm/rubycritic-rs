@@ -25,15 +25,25 @@ impl ReekConfiguration {
     pub fn load(smell_settings: &SmellSettings) -> Result<Self> {
         let configuration = AppConfiguration::from_default_path()
             .map_err(|error| Error::exception(error.class, error.message))?;
-        let excluded_paths = configuration.exclude_paths().iter().flat_map(|path| glob(path)).collect();
-        Ok(ReekConfiguration { configuration, overlay: smell_settings.engines().reek_overlay().clone(), excluded_paths })
+        let excluded_paths = configuration
+            .exclude_paths()
+            .iter()
+            .flat_map(|path| glob(path))
+            .collect();
+        Ok(ReekConfiguration {
+            configuration,
+            overlay: smell_settings.engines().reek_overlay().clone(),
+            excluded_paths,
+        })
     }
 
     /// `path_excluded?(path)`: the expanded path is one of the expanded
     /// excluded paths.
     pub fn path_excluded(&self, path: &str) -> bool {
         let expanded = expand_path(path);
-        self.excluded_paths.iter().any(|excluded| expand_path(excluded) == expanded)
+        self.excluded_paths
+            .iter()
+            .any(|excluded| expand_path(excluded) == expanded)
     }
 
     /// The detector options for `path`: `.reek.yml`'s, with the
@@ -58,7 +68,10 @@ impl ReekConfiguration {
     pub fn smells(&self, path: &str) -> Result<Vec<SmellWarning>> {
         let directive = self.directive(path)?;
         let source = std::fs::read(path).map_err(|error| {
-            let error = ExaminerError::from_examine(ExamineError::Source(SourceError::Incomprehensible(error.to_string())), path);
+            let error = ExaminerError::from_examine(
+                ExamineError::Source(SourceError::Incomprehensible(error.to_string())),
+                path,
+            );
             Error::exception(error.class.as_str(), error.message)
         })?;
         examine(&source, path, &directive, &[]).map_err(|error| {

@@ -31,13 +31,20 @@ impl Drop for CurrentDirectory {
 
 /// An empty git repository in a new temporary directory.
 fn repository(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("rubycritic-source-control-git-{name}-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "rubycritic-source-control-git-{name}-{}",
+        std::process::id()
+    ));
     if directory.exists() {
         std::fs::remove_dir_all(&directory).unwrap();
     }
     std::fs::create_dir_all(&directory).unwrap();
     let directory = std::fs::canonicalize(directory).unwrap();
-    run_git(&directory, &["init", "--quiet", "--initial-branch=main"], "2014-01-01T00:00:00+0000");
+    run_git(
+        &directory,
+        &["init", "--quiet", "--initial-branch=main"],
+        "2014-01-01T00:00:00+0000",
+    );
     directory
 }
 
@@ -69,10 +76,21 @@ fn commit(directory: &Path, path: &str, contents: &str, date: &str) {
 
 #[test]
 fn switch_branch_checks_out_the_branch() {
-    let _lock = CURRENT_DIRECTORY.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = CURRENT_DIRECTORY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let directory = repository("switch-branch");
-    commit(&directory, "lib/a.rb", "a = 1\n", "2014-01-01T00:00:00+0000");
-    run_git(&directory, &["branch", "_branch_"], "2014-01-01T00:00:00+0000");
+    commit(
+        &directory,
+        "lib/a.rb",
+        "a = 1\n",
+        "2014-01-01T00:00:00+0000",
+    );
+    run_git(
+        &directory,
+        &["branch", "_branch_"],
+        "2014-01-01T00:00:00+0000",
+    );
     let current_directory = CurrentDirectory::change_to(&directory);
 
     git::switch_branch("_branch_").unwrap();
@@ -85,20 +103,46 @@ fn switch_branch_checks_out_the_branch() {
 #[test]
 fn churn_reads_the_churn_after_and_paths_options() {
     // `Churn#stats` expands relative paths from the current directory.
-    let _lock = CURRENT_DIRECTORY.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = CURRENT_DIRECTORY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let directory = repository("churn");
-    commit(&directory, "lib/a.rb", "a = 1\n", "2014-03-19T18:17:28+0000");
-    commit(&directory, "lib/a.rb", "a = 2\n", "2020-01-31T08:01:07+0000");
-    commit(&directory, "other/b.rb", "b = 1\n", "2020-02-01T08:01:07+0000");
+    commit(
+        &directory,
+        "lib/a.rb",
+        "a = 1\n",
+        "2014-03-19T18:17:28+0000",
+    );
+    commit(
+        &directory,
+        "lib/a.rb",
+        "a = 2\n",
+        "2020-01-31T08:01:07+0000",
+    );
+    commit(
+        &directory,
+        "other/b.rb",
+        "b = 1\n",
+        "2020-02-01T08:01:07+0000",
+    );
     let paths = [directory.join("lib").to_string_lossy().into_owned()];
 
     let mut without_churn_after = Git::new(&paths, None);
     assert_eq!(without_churn_after.revisions_count("lib/a.rb").unwrap(), 2);
-    assert_eq!(without_churn_after.revisions_count("other/b.rb").unwrap(), 0);
+    assert_eq!(
+        without_churn_after.revisions_count("other/b.rb").unwrap(),
+        0
+    );
 
     let mut with_churn_after = Git::new(&paths, Some("2015-01-01"));
     assert_eq!(with_churn_after.revisions_count("lib/a.rb").unwrap(), 1);
-    assert_eq!(with_churn_after.date_of_last_commit("lib/a.rb").unwrap().as_deref(), Some("2020-01-31 08:01:07 +0000"));
+    assert_eq!(
+        with_churn_after
+            .date_of_last_commit("lib/a.rb")
+            .unwrap()
+            .as_deref(),
+        Some("2020-01-31 08:01:07 +0000")
+    );
 
     std::fs::remove_dir_all(directory).unwrap();
 }

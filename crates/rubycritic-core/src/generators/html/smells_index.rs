@@ -21,7 +21,10 @@ pub struct SmellsIndex<'a> {
 }
 
 impl<'a> SmellsIndex<'a> {
-    pub fn new(analysed_modules: &'a AnalysedModulesCollection, configuration: &Configuration) -> Self {
+    pub fn new(
+        analysed_modules: &'a AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Self {
         let mut seen: HashSet<&Smell> = HashSet::new();
         let smells = analysed_modules
             .iter()
@@ -30,11 +33,22 @@ impl<'a> SmellsIndex<'a> {
             .collect();
         let analysed_module_names = analysed_modules
             .iter()
-            .map(|analysed_module| (analysed_module.pathname.as_str(), analysed_module.name.as_str()))
+            .map(|analysed_module| {
+                (
+                    analysed_module.pathname.as_str(),
+                    analysed_module.name.as_str(),
+                )
+            })
             .collect();
         let page = Page::in_root(FILE_NAME, configuration);
         let header_links = page.header_links(FILE_NAME, configuration);
-        SmellsIndex { page, header_links, smells, analysed_module_names, show_status: configuration.mode == Mode::Default }
+        SmellsIndex {
+            page,
+            header_links,
+            smells,
+            analysed_module_names,
+            show_status: configuration.mode == Mode::Default,
+        }
     }
 
     pub fn render(&self, configuration: &Configuration) -> Vec<u8> {
@@ -48,7 +62,12 @@ impl<'a> SmellsIndex<'a> {
                 out.text("\n                    <li role=\"presentation\">\n                      <a href=\"");
                 out.text(&self.page.smell_location_path(location, configuration));
                 out.text("\">");
-                out.text(self.analysed_module_names.get(location.pathname.as_str()).copied().unwrap_or_default());
+                out.text(
+                    self.analysed_module_names
+                        .get(location.pathname.as_str())
+                        .copied()
+                        .unwrap_or_default(),
+                );
                 out.text("</a>\n                    </li>\n                  ");
             }
             out.text("\n                </ul>\n              </td>\n              <td>\n                ");
@@ -57,7 +76,9 @@ impl<'a> SmellsIndex<'a> {
                 out.text(smell.status.name());
                 out.text(" circled-text circle\">");
                 out.text(smell.status.name());
-                out.text("</span>\n                    </li>\n                  </ul>\n                ");
+                out.text(
+                    "</span>\n                    </li>\n                  </ul>\n                ",
+                );
             }
             out.text("\n              </td>\n            </tr>\n          ");
         }

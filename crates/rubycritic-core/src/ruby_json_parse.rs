@@ -53,7 +53,11 @@ impl ParserError {
 
 /// `JSON.parse(source)` for a UTF-8 tagged String with these bytes.
 pub fn parse(source: &[u8]) -> Result<JsonValue, ParserError> {
-    let mut parser = Parser { source, cursor: 0, nesting: 0 };
+    let mut parser = Parser {
+        source,
+        cursor: 0,
+        nesting: 0,
+    };
     let value = parser.parse_value()?;
     parser.skip_whitespace()?;
     if parser.cursor < source.len() {
@@ -106,7 +110,8 @@ impl Parser<'_> {
             b'N' | b'I' => Err(self.error_with_fragment("unexpected token ", self.cursor)),
             b'-' | b'0'..=b'9' => {
                 let start = self.cursor;
-                self.parse_number().ok_or_else(|| self.error_with_fragment("invalid number: ", start))
+                self.parse_number()
+                    .ok_or_else(|| self.error_with_fragment("invalid number: ", start))
             }
             b'"' => Ok(JsonValue::String(self.parse_string()?)),
             b'[' => self.parse_array(),
@@ -131,7 +136,11 @@ impl Parser<'_> {
 
     /// `json_match_keyword`: only the keyword's bytes are checked, so
     /// `truex` is `true` followed by an unexpected `x`.
-    fn parse_keyword(&mut self, keyword: &[u8], value: JsonValue) -> Result<JsonValue, ParserError> {
+    fn parse_keyword(
+        &mut self,
+        keyword: &[u8],
+        value: JsonValue,
+    ) -> Result<JsonValue, ParserError> {
         if self.source[self.cursor..].starts_with(keyword) {
             self.cursor += keyword.len();
             Ok(value)
@@ -175,7 +184,10 @@ impl Parser<'_> {
             if digits == 0 {
                 return None;
             }
-            exponent = Some(saturated_exponent(&self.source[digits_start..self.cursor], negative_exponent));
+            exponent = Some(saturated_exponent(
+                &self.source[digits_start..self.cursor],
+                negative_exponent,
+            ));
         }
         let text = &self.source[start..self.cursor];
         if fraction_digits.is_none() && exponent.is_none() {
@@ -183,7 +195,12 @@ impl Parser<'_> {
         }
         let mantissa_digits = integer_digits + fraction_digits.unwrap_or(0);
         let exponent = exponent.unwrap_or(0) - fraction_digits.unwrap_or(0) as i64;
-        Some(JsonValue::Float(decode_float(text, negative, mantissa_digits, exponent)))
+        Some(JsonValue::Float(decode_float(
+            text,
+            negative,
+            mantissa_digits,
+            exponent,
+        )))
     }
 
     fn skip_digits(&mut self) -> usize {
@@ -205,12 +222,17 @@ impl Parser<'_> {
                 None => {
                     // A backslash as the last byte skips past the end.
                     self.cursor = self.source.len();
-                    return Err(self.error("unexpected end of input, expected closing \"", self.cursor));
+                    return Err(
+                        self.error("unexpected end of input, expected closing \"", self.cursor)
+                    );
                 }
                 Some(b'"') => break,
                 Some(b'\\') => self.cursor += 2,
                 Some(&byte) if byte < 0x20 => {
-                    return Err(self.error_with_fragment("invalid ASCII control character in string: ", self.cursor));
+                    return Err(self.error_with_fragment(
+                        "invalid ASCII control character in string: ",
+                        self.cursor,
+                    ));
                 }
                 Some(_) => self.cursor += 1,
             }
@@ -228,7 +250,10 @@ impl Parser<'_> {
         let mut result = Vec::with_capacity(end - start);
         let mut pending_start = start;
         let mut search_from = start;
-        while let Some(offset) = self.source[search_from..end].iter().position(|&byte| byte == b'\\') {
+        while let Some(offset) = self.source[search_from..end]
+            .iter()
+            .position(|&byte| byte == b'\\')
+        {
             let backslash = search_from + offset;
             result.extend_from_slice(&self.source[pending_start..backslash]);
             let escaped = self.source[backslash + 1];
@@ -253,30 +278,51 @@ impl Parser<'_> {
                         let followed_by_escape =
                             escape_end + 6 <= end && self.source[escape_end..].starts_with(b"\\u");
                         if !followed_by_escape {
-                            return Err(self.error_with_fragment("incomplete surrogate pair at ", pending_start));
+                            return Err(self.error_with_fragment(
+                                "incomplete surrogate pair at ",
+                                pending_start,
+                            ));
                         }
                         let trailing = self.unicode_escape(escape_end, end)?;
                         if !is_trailing_surrogate(trailing) {
-                            return Err(self.error_with_fragment("invalid surrogate pair at ", pending_start));
+                            return Err(self
+                                .error_with_fragment("invalid surrogate pair at ", pending_start));
                         }
                         code_point = 0x10000 + ((code_point - 0xD800) << 10) + (trailing - 0xDC00);
                         escape_end += 6;
                     } else if is_trailing_surrogate(code_point) {
-                        return Err(self.error_with_fragment("unpaired trailing surrogate at ", pending_start));
+                        return Err(self.error_with_fragment(
+                            "unpaired trailing surrogate at ",
+                            pending_start,
+                        ));
                     }
-                    let character = char::from_u32(code_point).expect("surrogates are rejected above");
+                    let character =
+                        char::from_u32(code_point).expect("surrogates are rejected above");
                     result.extend_from_slice(character.encode_utf8(&mut [0; 4]).as_bytes());
                 }
                 b'\n' => {
-                    return Err(self.error_with_fragment("Invalid unescaped newline character (\\n) in string: ", backslash));
+                    return Err(self.error_with_fragment(
+                        "Invalid unescaped newline character (\\n) in string: ",
+                        backslash,
+                    ));
                 }
                 0 => {
-                    return Err(self.error_with_fragment("Invalid unescaped NULL character (\\0) in string: ", backslash));
+                    return Err(self.error_with_fragment(
+                        "Invalid unescaped NULL character (\\0) in string: ",
+                        backslash,
+                    ));
                 }
                 byte if byte < 0x20 => {
-                    return Err(self.error_with_fragment("invalid ASCII control character in string: ", backslash));
+                    return Err(self.error_with_fragment(
+                        "invalid ASCII control character in string: ",
+                        backslash,
+                    ));
                 }
-                _ => return Err(self.error_with_fragment("invalid escape character in string: ", backslash)),
+                _ => {
+                    return Err(
+                        self.error_with_fragment("invalid escape character in string: ", backslash)
+                    )
+                }
             }
             pending_start = escape_end;
             search_from = escape_end;
@@ -289,12 +335,20 @@ impl Parser<'_> {
     /// `backslash`, which must end before the closing quote at `end`.
     fn unicode_escape(&self, backslash: usize, end: usize) -> Result<u32, ParserError> {
         let digits = backslash + 2;
-        let hexadecimal = self.source.get(digits..digits + 4).filter(|_| digits + 4 <= end);
+        let hexadecimal = self
+            .source
+            .get(digits..digits + 4)
+            .filter(|_| digits + 4 <= end);
         let code_point = hexadecimal
             .and_then(|digits| std::str::from_utf8(digits).ok())
             .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
             .and_then(|digits| u32::from_str_radix(digits, 16).ok());
-        code_point.ok_or_else(|| self.error_with_fragment("incomplete unicode character escape sequence at ", backslash))
+        code_point.ok_or_else(|| {
+            self.error_with_fragment(
+                "incomplete unicode character escape sequence at ",
+                backslash,
+            )
+        })
     }
 
     /// The `[` cases of `json_parse_any`. An empty array is closed before
@@ -339,7 +393,11 @@ impl Parser<'_> {
             let first_pair = pairs.is_empty();
             self.skip_whitespace()?;
             if self.peek() != b'"' {
-                let message = if first_pair { "expected object key, got " } else { "expected object key, got: " };
+                let message = if first_pair {
+                    "expected object key, got "
+                } else {
+                    "expected object key, got: "
+                };
                 return Err(self.error_with_fragment(message, self.cursor));
             }
             let key = self.parse_string()?;
@@ -359,7 +417,10 @@ impl Parser<'_> {
                 b',' => self.cursor += 1,
                 b'}' => break,
                 _ => {
-                    return Err(self.error_with_fragment("expected ',' or '}' after object value, got: ", self.cursor));
+                    return Err(self.error_with_fragment(
+                        "expected ',' or '}' after object value, got: ",
+                        self.cursor,
+                    ));
                 }
             }
         }
@@ -403,7 +464,10 @@ impl Parser<'_> {
     fn error_message(&self, mut message: Vec<u8>, at: usize) -> ParserError {
         let (line, column) = self.line_and_column(at);
         message.extend_from_slice(format!(" at line {line} column {column}").as_bytes());
-        ParserError { class_name: "JSON::ParserError", message }
+        ParserError {
+            class_name: "JSON::ParserError",
+            message,
+        }
     }
 
     /// `build_parse_error_message`'s `%s` argument: `EOF` at the end;
@@ -418,12 +482,17 @@ impl Parser<'_> {
             return b"EOF".to_vec();
         }
         let mut length = 0;
-        while length < FRAGMENT_LENGTH && !matches!(self.byte_at(at + length), 0 | b'\n' | b' ' | b'\t' | b'\r') {
+        while length < FRAGMENT_LENGTH
+            && !matches!(self.byte_at(at + length), 0 | b'\n' | b' ' | b'\t' | b'\r')
+        {
             length += 1;
         }
         let rest = &self.source[at..];
         if length == 0 {
-            let until_nul = rest.iter().position(|&byte| byte == 0).unwrap_or(rest.len());
+            let until_nul = rest
+                .iter()
+                .position(|&byte| byte == 0)
+                .unwrap_or(rest.len());
             return rest[..until_nul].to_vec();
         }
         if length == FRAGMENT_LENGTH {
@@ -442,7 +511,10 @@ impl Parser<'_> {
     /// counts as one character.
     fn line_and_column(&self, at: usize) -> (usize, usize) {
         let before = &self.source[..at];
-        let line_start = before.iter().rposition(|&byte| byte == b'\n').map_or(0, |newline| newline + 1);
+        let line_start = before
+            .iter()
+            .rposition(|&byte| byte == b'\n')
+            .map_or(0, |newline| newline + 1);
         let line = 1 + before.iter().filter(|&&byte| byte == b'\n').count();
         (line, utf8_character_count(&before[line_start..]) + 1)
     }
@@ -452,7 +524,9 @@ impl Parser<'_> {
 /// fraction digits are subtracted: `INT32_MIN` or `INT32_MAX` for 20 or
 /// more digits or a value past `INT64_MAX`.
 fn saturated_exponent(digits: &[u8], negative: bool) -> i64 {
-    let value = std::str::from_utf8(digits).ok().and_then(|digits| digits.parse::<i64>().ok());
+    let value = std::str::from_utf8(digits)
+        .ok()
+        .and_then(|digits| digits.parse::<i64>().ok());
     match value {
         Some(value) if digits.len() < 20 => {
             if negative {
@@ -494,8 +568,17 @@ fn decode_float(text: &[u8], negative: bool, mantissa_digits: usize, exponent: i
         }
         return ruby_strtod(text);
     }
-    let digits: String = text.iter().filter(|byte| byte.is_ascii_digit()).take(mantissa_digits).map(|&byte| byte as char).collect();
-    signed(format!("{digits}e{exponent}").parse().expect("valid float syntax"))
+    let digits: String = text
+        .iter()
+        .filter(|byte| byte.is_ascii_digit())
+        .take(mantissa_digits)
+        .map(|&byte| byte as char)
+        .collect();
+    signed(
+        format!("{digits}e{exponent}")
+            .parse()
+            .expect("valid float syntax"),
+    )
 }
 
 /// `ruby_strtod` (David Gay's `strtod` in Ruby's `missing/dtoa.c`), as
@@ -544,7 +627,11 @@ fn ruby_strtod(text: &[u8]) -> f64 {
             _ => (false, exponent_text),
         };
         let significant = exponent_digits.trim_start_matches('0');
-        let value = if significant.len() > 8 { 19999 } else { significant.parse::<i64>().unwrap_or(0).min(19999) };
+        let value = if significant.len() > 8 {
+            19999
+        } else {
+            significant.parse::<i64>().unwrap_or(0).min(19999)
+        };
         if negative_exponent {
             -value
         } else {
@@ -554,7 +641,9 @@ fn ruby_strtod(text: &[u8]) -> f64 {
     let magnitude: f64 = if digits.is_empty() {
         0.0
     } else {
-        format!("{digits}e{}", exponent - fraction_digits_kept).parse().expect("valid float syntax")
+        format!("{digits}e{}", exponent - fraction_digits_kept)
+            .parse()
+            .expect("valid float syntax")
     };
     if negative {
         -magnitude
@@ -579,7 +668,10 @@ fn is_continuation_byte(byte: u8) -> bool {
 /// used.
 fn first_duplicate_key(pairs: &[(Vec<u8>, JsonValue)]) -> Option<&[u8]> {
     let mut seen = HashSet::new();
-    pairs.iter().map(|(key, _)| key.as_slice()).find(|key| !seen.insert(*key))
+    pairs
+        .iter()
+        .map(|(key, _)| key.as_slice())
+        .find(|key| !seen.insert(*key))
 }
 
 /// The UTF-8 sequences in `bytes`, each a valid character (`Ok`) or a single
@@ -589,11 +681,15 @@ fn utf8_characters(bytes: &[u8]) -> impl Iterator<Item = Result<char, u8>> + '_ 
     let mut rest = bytes;
     std::iter::from_fn(move || {
         let first = *rest.first()?;
-        let valid_length = (1..=rest.len().min(4))
-            .find(|&length| std::str::from_utf8(&rest[..length]).is_ok());
+        let valid_length =
+            (1..=rest.len().min(4)).find(|&length| std::str::from_utf8(&rest[..length]).is_ok());
         match valid_length {
             Some(length) => {
-                let character = std::str::from_utf8(&rest[..length]).unwrap().chars().next().unwrap();
+                let character = std::str::from_utf8(&rest[..length])
+                    .unwrap()
+                    .chars()
+                    .next()
+                    .unwrap();
                 rest = &rest[length..];
                 Some(Ok(character))
             }
@@ -626,7 +722,9 @@ fn string_inspect(bytes: &[u8]) -> String {
         match character {
             '"' => inspected.push_str("\\\""),
             '\\' => inspected.push_str("\\\\"),
-            '#' if matches!(characters.peek(), Some(Ok('$' | '@' | '{'))) => inspected.push_str("\\#"),
+            '#' if matches!(characters.peek(), Some(Ok('$' | '@' | '{'))) => {
+                inspected.push_str("\\#")
+            }
             '\n' => inspected.push_str("\\n"),
             '\r' => inspected.push_str("\\r"),
             '\t' => inspected.push_str("\\t"),
@@ -637,7 +735,9 @@ fn string_inspect(bytes: &[u8]) -> String {
             '\u{1b}' => inspected.push_str("\\e"),
             ' '..='~' => inspected.push(character),
             _ if is_printable(character) => inspected.push(character),
-            _ if (character as u32) < 0x10000 => inspected.push_str(&format!("\\u{:04X}", character as u32)),
+            _ if (character as u32) < 0x10000 => {
+                inspected.push_str(&format!("\\u{:04X}", character as u32))
+            }
             _ => inspected.push_str(&format!("\\u{{{:X}}}", character as u32)),
         }
     }
@@ -828,7 +928,9 @@ mod tests {
 
     #[test]
     fn parses_values() {
-        let value = parse(br#"{"a": [1, -2.5, "x\u00e9\ud83d\ude00\n", true, false, null], "b": {}}"#).unwrap();
+        let value =
+            parse(br#"{"a": [1, -2.5, "x\u00e9\ud83d\ude00\n", true, false, null], "b": {}}"#)
+                .unwrap();
         assert_eq!(
             value,
             JsonValue::Hash(vec![
@@ -851,9 +953,18 @@ mod tests {
     #[test]
     fn integers_of_any_size() {
         assert_eq!(parse(b"-0").unwrap(), JsonValue::Integer(0));
-        assert_eq!(parse(b"-9223372036854775808").unwrap(), JsonValue::Integer(i64::MIN));
-        assert_eq!(parse(b"18446744073709551615").unwrap(), JsonValue::BigInteger("18446744073709551615".into()));
-        assert_eq!(parse(b"-99999999999999999999").unwrap(), JsonValue::BigInteger("-99999999999999999999".into()));
+        assert_eq!(
+            parse(b"-9223372036854775808").unwrap(),
+            JsonValue::Integer(i64::MIN)
+        );
+        assert_eq!(
+            parse(b"18446744073709551615").unwrap(),
+            JsonValue::BigInteger("18446744073709551615".into())
+        );
+        assert_eq!(
+            parse(b"-99999999999999999999").unwrap(),
+            JsonValue::BigInteger("-99999999999999999999".into())
+        );
     }
 
     #[test]
@@ -866,72 +977,168 @@ mod tests {
         assert_eq!(float("9007199254740993.0"), 9007199254740992.0);
         assert_eq!(float("2.4e-324"), 0.0);
         assert_eq!(float("2.5e-324"), 5e-324);
-        assert_eq!(float(&format!("1{}e-25000", "0".repeat(25000))), f64::INFINITY);
+        assert_eq!(
+            float(&format!("1{}e-25000", "0".repeat(25000))),
+            f64::INFINITY
+        );
         // Halfway between 1e-05 and the next float, in 66 significant
         // digits: a 67th fraction digit is ignored.
         let halfway = "0.0000100000000000000016650634863946134345269456389360129833221435546875";
         assert_eq!(float(halfway), 1e-05);
         assert_eq!(float(&format!("{halfway}1")), 1e-05);
-        assert_eq!(float("1.000000000000000111022302462515654042363166809082031250000001"), 1.0000000000000002);
+        assert_eq!(
+            float("1.000000000000000111022302462515654042363166809082031250000001"),
+            1.0000000000000002
+        );
     }
 
     #[test]
     fn messages_quote_the_source() {
         assert_eq!(message(b""), "unexpected end of input at line 1 column 1");
-        assert_eq!(message(b"invalid"), "unexpected character: 'invalid' at line 1 column 1");
-        assert_eq!(message(b"[1,]"), "unexpected character: ']' at line 1 column 4");
-        assert_eq!(message(b"[1 2]"), "expected ',' or ']' after array value at line 1 column 4");
-        assert_eq!(message(b"{\"a\" 1}"), "expected ':' after object key at line 1 column 6");
-        assert_eq!(message(b"{\"a\":1 \"b\"}"), "expected ',' or '}' after object value, got: '\"b\"}' at line 1 column 8");
-        assert_eq!(message(b"{"), "expected object key, got EOF at line 1 column 2");
-        assert_eq!(message(b"{\"a\":1,}"), "expected object key, got: '}' at line 1 column 8");
-        assert_eq!(message(b"\"abc"), "unexpected end of input, expected closing \" at line 1 column 5");
+        assert_eq!(
+            message(b"invalid"),
+            "unexpected character: 'invalid' at line 1 column 1"
+        );
+        assert_eq!(
+            message(b"[1,]"),
+            "unexpected character: ']' at line 1 column 4"
+        );
+        assert_eq!(
+            message(b"[1 2]"),
+            "expected ',' or ']' after array value at line 1 column 4"
+        );
+        assert_eq!(
+            message(b"{\"a\" 1}"),
+            "expected ':' after object key at line 1 column 6"
+        );
+        assert_eq!(
+            message(b"{\"a\":1 \"b\"}"),
+            "expected ',' or '}' after object value, got: '\"b\"}' at line 1 column 8"
+        );
+        assert_eq!(
+            message(b"{"),
+            "expected object key, got EOF at line 1 column 2"
+        );
+        assert_eq!(
+            message(b"{\"a\":1,}"),
+            "expected object key, got: '}' at line 1 column 8"
+        );
+        assert_eq!(
+            message(b"\"abc"),
+            "unexpected end of input, expected closing \" at line 1 column 5"
+        );
         assert_eq!(message(b"NaN"), "unexpected token 'NaN' at line 1 column 1");
-        assert_eq!(message(b"-Infinity"), "invalid number: '-Infinity' at line 1 column 1");
+        assert_eq!(
+            message(b"-Infinity"),
+            "invalid number: '-Infinity' at line 1 column 1"
+        );
         assert_eq!(message(b"01"), "invalid number: '01' at line 1 column 1");
         assert_eq!(message(b"1."), "invalid number: '1.' at line 1 column 1");
-        assert_eq!(message(b"// c\n1"), "unexpected token '//' at line 1 column 1");
-        assert_eq!(message(b"1 x"), "unexpected token at end of stream 'x' at line 1 column 3");
-        assert_eq!(message(b"\xef\xbb\xbf{}"), "unexpected character: '\u{feff}{}' at line 1 column 1");
-        assert_eq!(message(b"\x00"), "unexpected NULL byte:  at line 1 column 1");
+        assert_eq!(
+            message(b"// c\n1"),
+            "unexpected token '//' at line 1 column 1"
+        );
+        assert_eq!(
+            message(b"1 x"),
+            "unexpected token at end of stream 'x' at line 1 column 3"
+        );
+        assert_eq!(
+            message(b"\xef\xbb\xbf{}"),
+            "unexpected character: '\u{feff}{}' at line 1 column 1"
+        );
+        assert_eq!(
+            message(b"\x00"),
+            "unexpected NULL byte:  at line 1 column 1"
+        );
     }
 
     #[test]
     fn line_and_column_count_characters() {
-        assert_eq!(message("{\n  \"é\": x}".as_bytes()), "unexpected character: 'x}' at line 2 column 8");
-        assert_eq!(message(b"\"\xff\" x"), "unexpected token at end of stream 'x' at line 1 column 5");
+        assert_eq!(
+            message("{\n  \"é\": x}".as_bytes()),
+            "unexpected character: 'x}' at line 2 column 8"
+        );
+        assert_eq!(
+            message(b"\"\xff\" x"),
+            "unexpected token at end of stream 'x' at line 1 column 5"
+        );
     }
 
     #[test]
     fn long_tokens_are_cut_at_32_bytes() {
-        assert_eq!(message("x".repeat(40).as_bytes()), format!("unexpected character: '{}' at line 1 column 1", "x".repeat(32)));
+        assert_eq!(
+            message("x".repeat(40).as_bytes()),
+            format!(
+                "unexpected character: '{}' at line 1 column 1",
+                "x".repeat(32)
+            )
+        );
         let split = format!("[{}é", "x".repeat(31));
-        assert_eq!(message(split.as_bytes()), format!("unexpected character: '{}' at line 1 column 2", "x".repeat(31)));
+        assert_eq!(
+            message(split.as_bytes()),
+            format!(
+                "unexpected character: '{}' at line 1 column 2",
+                "x".repeat(31)
+            )
+        );
         let continuation = [b"1 ".as_slice(), &[0x80; 40]].concat();
-        assert_eq!(message(&continuation), "unexpected token at end of stream '' at line 1 column 3");
+        assert_eq!(
+            message(&continuation),
+            "unexpected token at end of stream '' at line 1 column 3"
+        );
     }
 
     #[test]
     fn a_fragment_starting_at_whitespace_prints_the_rest_of_the_source() {
-        assert_eq!(message(b"\"a\tb\" x\n y\x00z"), "invalid ASCII control character in string: \tb\" x\n y at line 1 column 3");
+        assert_eq!(
+            message(b"\"a\tb\" x\n y\x00z"),
+            "invalid ASCII control character in string: \tb\" x\n y at line 1 column 3"
+        );
     }
 
     #[test]
     fn escapes() {
-        assert_eq!(message(br#""\x""#), r#"invalid escape character in string: '\x"' at line 1 column 2"#);
-        assert_eq!(message(br#"["\u12"]"#), r#"incomplete unicode character escape sequence at '\u12"]' at line 1 column 3"#);
-        assert_eq!(message(br#""ab\ud800cd""#), r#"incomplete surrogate pair at 'ab\ud800cd"' at line 1 column 2"#);
-        assert_eq!(message(br#""a\nb\udc00""#), r#"unpaired trailing surrogate at 'b\udc00"' at line 1 column 5"#);
-        assert_eq!(message(b"\"\\\n\""), "Invalid unescaped newline character (\\n) in string: '\\' at line 1 column 2");
-        assert_eq!(parse(br#""\/\"\\\b\f""#).unwrap(), JsonValue::String(b"/\"\\\x08\x0c".to_vec()));
+        assert_eq!(
+            message(br#""\x""#),
+            r#"invalid escape character in string: '\x"' at line 1 column 2"#
+        );
+        assert_eq!(
+            message(br#"["\u12"]"#),
+            r#"incomplete unicode character escape sequence at '\u12"]' at line 1 column 3"#
+        );
+        assert_eq!(
+            message(br#""ab\ud800cd""#),
+            r#"incomplete surrogate pair at 'ab\ud800cd"' at line 1 column 2"#
+        );
+        assert_eq!(
+            message(br#""a\nb\udc00""#),
+            r#"unpaired trailing surrogate at 'b\udc00"' at line 1 column 5"#
+        );
+        assert_eq!(
+            message(b"\"\\\n\""),
+            "Invalid unescaped newline character (\\n) in string: '\\' at line 1 column 2"
+        );
+        assert_eq!(
+            parse(br#""\/\"\\\b\f""#).unwrap(),
+            JsonValue::String(b"/\"\\\x08\x0c".to_vec())
+        );
         assert_eq!(parse(b"\"\xff\"").unwrap(), JsonValue::String(vec![0xff]));
     }
 
     #[test]
     fn duplicate_keys_raise_at_the_object() {
-        assert_eq!(message(b"[1,\n {\"a\":1,\"b\":2,\"b\":3,\"a\":4}]"), "duplicate key \"b\" at line 2 column 2");
-        assert_eq!(message(br##"{"#{\u0001\u2028":1,"#{\u0001\u2028":2}"##), r#"duplicate key "\#{\u0001\u2028" at line 1 column 1"#);
-        assert_eq!(message(b"{\"\xff\":1,\"\xff\":2}"), r#"duplicate key "\xFF" at line 1 column 1"#);
+        assert_eq!(
+            message(b"[1,\n {\"a\":1,\"b\":2,\"b\":3,\"a\":4}]"),
+            "duplicate key \"b\" at line 2 column 2"
+        );
+        assert_eq!(
+            message(br##"{"#{\u0001\u2028":1,"#{\u0001\u2028":2}"##),
+            r#"duplicate key "\#{\u0001\u2028" at line 1 column 1"#
+        );
+        assert_eq!(
+            message(b"{\"\xff\":1,\"\xff\":2}"),
+            r#"duplicate key "\xFF" at line 1 column 1"#
+        );
     }
 
     #[test]

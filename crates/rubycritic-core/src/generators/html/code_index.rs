@@ -15,10 +15,17 @@ pub struct CodeIndex<'a> {
 }
 
 impl<'a> CodeIndex<'a> {
-    pub fn new(analysed_modules: &'a AnalysedModulesCollection, configuration: &Configuration) -> Self {
+    pub fn new(
+        analysed_modules: &'a AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Self {
         let page = Page::in_root(FILE_NAME, configuration);
         let header_links = page.header_links(FILE_NAME, configuration);
-        CodeIndex { page, header_links, analysed_modules }
+        CodeIndex {
+            page,
+            header_links,
+            analysed_modules,
+        }
     }
 
     pub fn render(&self, configuration: &Configuration) -> Vec<u8> {
@@ -56,7 +63,11 @@ impl<'a> CodeIndex<'a> {
                 out.text("</div>\n                </td>\n              ");
             }
             out.text("\n              <td class=\"left\">\n                <ul class=\"nav nav-pills\">\n                  <li role=\"presentation\" >\n                    <a href=\"");
-            out.text(&self.page.file_path(&sub_ext(&analysed_module.pathname, ".html")));
+            out.text(
+                &self
+                    .page
+                    .file_path(&sub_ext(&analysed_module.pathname, ".html")),
+            );
             out.text("\">");
             out.text(&analysed_module.name);
             out.text("</a>\n                  </li>\n                </ul>\n              </td>\n              <td>");

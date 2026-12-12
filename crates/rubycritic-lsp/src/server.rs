@@ -6,15 +6,17 @@ use std::path::{Path, PathBuf};
 
 use lsp_server::{Connection, ErrorCode, Message, Notification, Request, RequestId, Response};
 use lsp_types::notification::{
-    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument, Notification as _,
-    PublishDiagnostics, ShowMessage,
+    DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument,
+    Notification as _, PublishDiagnostics, ShowMessage,
 };
 use lsp_types::request::{CodeLensRefresh, CodeLensRequest, HoverRequest, Request as _};
 use lsp_types::{
-    CodeLens, CodeLensOptions, CodeLensParams, DidChangeTextDocumentParams, DidCloseTextDocumentParams,
-    DidOpenTextDocumentParams, DidSaveTextDocumentParams, Hover, HoverParams, HoverProviderCapability, InitializeParams, InitializeResult, MessageType,
+    CodeLens, CodeLensOptions, CodeLensParams, DidChangeTextDocumentParams,
+    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DidSaveTextDocumentParams, Hover,
+    HoverParams, HoverProviderCapability, InitializeParams, InitializeResult, MessageType,
     PublishDiagnosticsParams, SaveOptions, ServerCapabilities, ServerInfo, ShowMessageParams,
-    TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions, Uri,
+    TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
+    TextDocumentSyncSaveOptions, Uri,
 };
 use rubycritic_core::buffer_analysis::BufferAnalyser;
 use rubycritic_core::cli::{file, options};
@@ -37,7 +39,8 @@ pub fn run(connection: Connection) -> Result<(), BoxError> {
     let mut server = match Server::new(&params) {
         Ok(server) => server,
         Err(error) => {
-            let response = Response::new_err(id, ErrorCode::RequestFailed as i32, error.to_string());
+            let response =
+                Response::new_err(id, ErrorCode::RequestFailed as i32, error.to_string());
             connection.sender.send(Message::Response(response))?;
             return Err(error);
         }
@@ -108,7 +111,9 @@ impl Server {
                     }
                     self.handle_request(connection, request)?;
                 }
-                Message::Notification(notification) => self.handle_notification(connection, notification)?,
+                Message::Notification(notification) => {
+                    self.handle_notification(connection, notification)?
+                }
                 // The client's replies to `workspace/codeLens/refresh`.
                 Message::Response(_) => {}
             }
@@ -141,19 +146,30 @@ impl Server {
                     .buffers
                     .get(position.text_document.uri.as_str())
                     .and_then(|buffer| buffer.analysed_module.as_ref())
-                    .and_then(|analysed_module| hover::hover(analysed_module, position.position.line));
+                    .and_then(|analysed_module| {
+                        hover::hover(analysed_module, position.position.line)
+                    });
                 Response::new_ok(request.id, hover)
             }
-            method => Response::new_err(request.id, ErrorCode::MethodNotFound as i32, format!("unhandled method {method}")),
+            method => Response::new_err(
+                request.id,
+                ErrorCode::MethodNotFound as i32,
+                format!("unhandled method {method}"),
+            ),
         };
         connection.sender.send(Message::Response(response))?;
         Ok(())
     }
 
-    fn handle_notification(&mut self, connection: &Connection, notification: Notification) -> Result<(), BoxError> {
+    fn handle_notification(
+        &mut self,
+        connection: &Connection,
+        notification: Notification,
+    ) -> Result<(), BoxError> {
         match notification.method.as_str() {
             DidOpenTextDocument::METHOD => {
-                let params: DidOpenTextDocumentParams = serde_json::from_value(notification.params)?;
+                let params: DidOpenTextDocumentParams =
+                    serde_json::from_value(notification.params)?;
                 let document = params.text_document;
                 let buffer = Buffer {
                     path: self.source_path(&document.uri)?,
@@ -167,9 +183,13 @@ impl Server {
                 self.refresh_code_lenses(connection)
             }
             DidChangeTextDocument::METHOD => {
-                let params: DidChangeTextDocumentParams = serde_json::from_value(notification.params)?;
+                let params: DidChangeTextDocumentParams =
+                    serde_json::from_value(notification.params)?;
                 let uri = params.text_document.uri.as_str().to_string();
-                let buffer = self.buffers.get_mut(&uri).ok_or_else(|| format!("didChange for {uri}, which is not open"))?;
+                let buffer = self
+                    .buffers
+                    .get_mut(&uri)
+                    .ok_or_else(|| format!("didChange for {uri}, which is not open"))?;
                 // With `TextDocumentSyncKind::FULL`, each change is the whole text.
                 if let Some(change) = params.content_changes.into_iter().last() {
                     buffer.text = change.text;
@@ -179,11 +199,13 @@ impl Server {
                 self.refresh_code_lenses(connection)
             }
             DidSaveTextDocument::METHOD => {
-                let params: DidSaveTextDocumentParams = serde_json::from_value(notification.params)?;
+                let params: DidSaveTextDocumentParams =
+                    serde_json::from_value(notification.params)?;
                 self.flay_after_save(connection, &params.text_document.uri)
             }
             DidCloseTextDocument::METHOD => {
-                let params: DidCloseTextDocumentParams = serde_json::from_value(notification.params)?;
+                let params: DidCloseTextDocumentParams =
+                    serde_json::from_value(notification.params)?;
                 self.buffers.remove(params.text_document.uri.as_str());
                 publish_diagnostics(connection, params.text_document.uri, Vec::new(), None)
             }
@@ -194,7 +216,8 @@ impl Server {
     /// The path `SourceLocator` gives the file at `uri`: relative to the
     /// workspace root when it is under it, absolute otherwise.
     fn source_path(&self, uri: &Uri) -> Result<String, BoxError> {
-        let path = file_uri::to_path(uri).ok_or_else(|| format!("{} is not a file URI", uri.as_str()))?;
+        let path =
+            file_uri::to_path(uri).ok_or_else(|| format!("{} is not a file URI", uri.as_str()))?;
         let path = path.strip_prefix(&self.root).unwrap_or(&path);
         Ok(cleanpath(&path.to_string_lossy()))
     }
@@ -206,7 +229,9 @@ impl Server {
         let path = self.source_path(uri)?;
         let changed_paths = match self.workspace_flay.save(&path) {
             Ok(changed_paths) => changed_paths,
-            Err(error) => return show_error(connection, &format!("rubycritic-lsp: {path}: {error}")),
+            Err(error) => {
+                return show_error(connection, &format!("rubycritic-lsp: {path}: {error}"))
+            }
         };
         let uris: Vec<String> = self
             .buffers
@@ -233,10 +258,18 @@ impl Server {
     fn analyse_and_publish(&mut self, connection: &Connection, uri: &str) -> Result<(), BoxError> {
         let buffer = self.buffers.get_mut(uri).expect("the buffer is open");
         let flay_result = self.workspace_flay.result(&buffer.path);
-        match self.buffer_analyser.analyse(&buffer.path, buffer.text.as_bytes(), flay_result) {
+        match self
+            .buffer_analyser
+            .analyse(&buffer.path, buffer.text.as_bytes(), flay_result)
+        {
             Ok(Some(analysed_module)) => buffer.analysed_module = Some(analysed_module),
             Ok(None) => return Ok(()),
-            Err(error) => return show_error(connection, &format!("rubycritic-lsp: {}: {error}", buffer.path)),
+            Err(error) => {
+                return show_error(
+                    connection,
+                    &format!("rubycritic-lsp: {}: {error}", buffer.path),
+                )
+            }
         }
         let analysed_module = buffer.analysed_module.as_ref().expect("set above");
         let diagnostics = diagnostics::diagnostics(analysed_module, &buffer.text, &self.root);
@@ -248,7 +281,11 @@ impl Server {
             return Ok(());
         }
         self.next_request_id += 1;
-        let request = Request::new(RequestId::from(self.next_request_id), CodeLensRefresh::METHOD.to_string(), ());
+        let request = Request::new(
+            RequestId::from(self.next_request_id),
+            CodeLensRefresh::METHOD.to_string(),
+            (),
+        );
         connection.sender.send(Message::Request(request))?;
         Ok(())
     }
@@ -258,9 +295,17 @@ impl Server {
 /// current directory (Neovim sends neither when no root marker is found).
 fn workspace_root(params: &InitializeParams) -> Result<PathBuf, BoxError> {
     #[allow(deprecated)]
-    let uri = params.workspace_folders.as_ref().and_then(|folders| folders.first()).map(|folder| &folder.uri).or(params.root_uri.as_ref());
+    let uri = params
+        .workspace_folders
+        .as_ref()
+        .and_then(|folders| folders.first())
+        .map(|folder| &folder.uri)
+        .or(params.root_uri.as_ref());
     match uri {
-        Some(uri) => Ok(file_uri::to_path(uri).ok_or_else(|| format!("{} is not a file URI", uri.as_str()))?),
+        Some(uri) => {
+            Ok(file_uri::to_path(uri)
+                .ok_or_else(|| format!("{} is not a file URI", uri.as_str()))?)
+        }
         None => Ok(std::env::current_dir()?),
     }
 }
@@ -268,18 +313,27 @@ fn workspace_root(params: &InitializeParams) -> Result<PathBuf, BoxError> {
 fn initialize_result() -> InitializeResult {
     InitializeResult {
         capabilities: ServerCapabilities {
-            text_document_sync: Some(TextDocumentSyncCapability::Options(TextDocumentSyncOptions {
-                open_close: Some(true),
-                change: Some(TextDocumentSyncKind::FULL),
-                // The saved file is read from disk.
-                save: Some(TextDocumentSyncSaveOptions::SaveOptions(SaveOptions { include_text: Some(false) })),
-                ..TextDocumentSyncOptions::default()
-            })),
-            code_lens_provider: Some(CodeLensOptions { resolve_provider: Some(false) }),
+            text_document_sync: Some(TextDocumentSyncCapability::Options(
+                TextDocumentSyncOptions {
+                    open_close: Some(true),
+                    change: Some(TextDocumentSyncKind::FULL),
+                    // The saved file is read from disk.
+                    save: Some(TextDocumentSyncSaveOptions::SaveOptions(SaveOptions {
+                        include_text: Some(false),
+                    })),
+                    ..TextDocumentSyncOptions::default()
+                },
+            )),
+            code_lens_provider: Some(CodeLensOptions {
+                resolve_provider: Some(false),
+            }),
             hover_provider: Some(HoverProviderCapability::Simple(true)),
             ..ServerCapabilities::default()
         },
-        server_info: Some(ServerInfo { name: "rubycritic-lsp".to_string(), version: Some(rubycritic_core::VERSION.to_string()) }),
+        server_info: Some(ServerInfo {
+            name: "rubycritic-lsp".to_string(),
+            version: Some(rubycritic_core::VERSION.to_string()),
+        }),
     }
 }
 
@@ -289,14 +343,31 @@ fn publish_diagnostics(
     diagnostics: Vec<lsp_types::Diagnostic>,
     version: Option<i32>,
 ) -> Result<(), BoxError> {
-    let params = PublishDiagnosticsParams { uri, diagnostics, version };
-    connection.sender.send(Message::Notification(Notification::new(PublishDiagnostics::METHOD.to_string(), params)))?;
+    let params = PublishDiagnosticsParams {
+        uri,
+        diagnostics,
+        version,
+    };
+    connection
+        .sender
+        .send(Message::Notification(Notification::new(
+            PublishDiagnostics::METHOD.to_string(),
+            params,
+        )))?;
     Ok(())
 }
 
 fn show_error(connection: &Connection, message: &str) -> Result<(), BoxError> {
     eprintln!("{message}");
-    let params = ShowMessageParams { typ: MessageType::ERROR, message: message.to_string() };
-    connection.sender.send(Message::Notification(Notification::new(ShowMessage::METHOD.to_string(), params)))?;
+    let params = ShowMessageParams {
+        typ: MessageType::ERROR,
+        message: message.to_string(),
+    };
+    connection
+        .sender
+        .send(Message::Notification(Notification::new(
+            ShowMessage::METHOD.to_string(),
+            params,
+        )))?;
     Ok(())
 }

@@ -89,7 +89,8 @@ impl AnalysedModule {
     /// `cost`: the smells' costs plus the complexity divided by
     /// [`COMPLEXITY_FACTOR`].
     pub fn cost(&self) -> f64 {
-        ruby_float::sum(self.smells.iter().map(|smell| smell.cost as f64)) + self.complexity / COMPLEXITY_FACTOR
+        ruby_float::sum(self.smells.iter().map(|smell| smell.cost as f64))
+            + self.complexity / COMPLEXITY_FACTOR
     }
 
     /// `coverage_rating`.
@@ -107,7 +108,10 @@ impl AnalysedModule {
         if self.methods_count == 0 {
             ComplexityPerMethod::NotApplicable
         } else {
-            ComplexityPerMethod::Value(ruby_float::round(self.complexity / self.methods_count as f64, 1))
+            ComplexityPerMethod::Value(ruby_float::round(
+                self.complexity / self.methods_count as f64,
+                1,
+            ))
         }
     }
 
@@ -118,12 +122,17 @@ impl AnalysedModule {
 
     /// `smells_at_location(location)`.
     pub fn smells_at_location(&self, location: &Location) -> Vec<&Smell> {
-        self.smells.iter().filter(|smell| smell.at_location(location)).collect()
+        self.smells
+            .iter()
+            .filter(|smell| smell.at_location(location))
+            .collect()
     }
 
     /// `<=>`: by rating letter, then name.
     pub fn cmp_by_rating(&self, other: &Self) -> Ordering {
-        self.rating().cmp(&other.rating()).then_with(|| self.name.cmp(&other.name))
+        self.rating()
+            .cmp(&other.rating())
+            .then_with(|| self.name.cmp(&other.name))
     }
 
     /// `to_h`, as JSON.
@@ -131,12 +140,21 @@ impl AnalysedModule {
         Json::Object(vec![
             ("name".to_string(), Json::from(self.name.as_str())),
             ("path".to_string(), Json::from(self.path())),
-            ("smells".to_string(), Json::Array(self.smells.iter().map(Smell::to_json).collect())),
+            (
+                "smells".to_string(),
+                Json::Array(self.smells.iter().map(Smell::to_json).collect()),
+            ),
             ("churn".to_string(), Json::Integer(self.churn)),
-            ("committed_at".to_string(), Json::from(self.committed_at.clone())),
+            (
+                "committed_at".to_string(),
+                Json::from(self.committed_at.clone()),
+            ),
             ("complexity".to_string(), Json::Float(self.complexity)),
             ("duplication".to_string(), Json::Integer(self.duplication)),
-            ("methods_count".to_string(), Json::Integer(self.methods_count)),
+            (
+                "methods_count".to_string(),
+                Json::Integer(self.methods_count),
+            ),
             ("cost".to_string(), Json::Float(self.cost())),
             ("rating".to_string(), Json::from(self.rating().letter())),
         ])

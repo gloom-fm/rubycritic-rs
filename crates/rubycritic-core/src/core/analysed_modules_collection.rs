@@ -24,7 +24,13 @@ pub struct AnalysedModulesCollection {
 impl AnalysedModulesCollection {
     /// `AnalysedModulesCollection.new(paths)`: a new module for each file.
     pub fn new(source_locator: &SourceLocator) -> Self {
-        AnalysedModulesCollection { modules: source_locator.pathnames().iter().map(AnalysedModule::new).collect() }
+        AnalysedModulesCollection {
+            modules: source_locator
+                .pathnames()
+                .iter()
+                .map(AnalysedModule::new)
+                .collect(),
+        }
     }
 
     /// `AnalysedModulesCollection.new(paths, modules)`: for each file, a
@@ -40,7 +46,10 @@ impl AnalysedModulesCollection {
                     .iter()
                     .find(|module| &module.pathname == pathname)
                     .unwrap_or_else(|| panic!("no analysed module for {pathname}"));
-                AnalysedModule { coverage: 0.0, ..module.clone() }
+                AnalysedModule {
+                    coverage: 0.0,
+                    ..module.clone()
+                }
             })
             .collect();
         AnalysedModulesCollection { modules }
@@ -56,12 +65,17 @@ impl AnalysedModulesCollection {
 
     /// `where(module_paths)`: the modules whose path is in `module_paths`.
     pub fn where_paths(&self, module_paths: &[String]) -> Vec<&AnalysedModule> {
-        self.modules.iter().filter(|module| module_paths.iter().any(|path| path == module.path())).collect()
+        self.modules
+            .iter()
+            .filter(|module| module_paths.iter().any(|path| path == module.path()))
+            .collect()
     }
 
     /// `find(module_path)`.
     pub fn find(&self, module_path: &str) -> Option<&AnalysedModule> {
-        self.modules.iter().find(|module| module.pathname == module_path)
+        self.modules
+            .iter()
+            .find(|module| module.pathname == module_path)
     }
 
     /// `to_json`.
@@ -80,7 +94,10 @@ impl AnalysedModulesCollection {
 
     /// `for_rating(rating)`.
     pub fn for_rating(&self, rating: Rating) -> Vec<&AnalysedModule> {
-        self.modules.iter().filter(|module| module.rating() == rating).collect()
+        self.modules
+            .iter()
+            .filter(|module| module.rating() == rating)
+            .collect()
     }
 
     fn average_limited_cost(&self) -> f64 {
@@ -88,7 +105,11 @@ impl AnalysedModulesCollection {
     }
 
     fn average_cost(&self) -> f64 {
-        let total = ruby_float::sum(self.modules.iter().map(|module| module.cost().min(COST_LIMIT)));
+        let total = ruby_float::sum(
+            self.modules
+                .iter()
+                .map(|module| module.cost().min(COST_LIMIT)),
+        );
         total / self.modules.len() as f64
     }
 }

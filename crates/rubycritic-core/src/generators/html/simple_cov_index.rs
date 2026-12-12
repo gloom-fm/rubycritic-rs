@@ -18,16 +18,32 @@ pub struct SimpleCovIndex<'a> {
 }
 
 impl<'a> SimpleCovIndex<'a> {
-    pub fn new(analysed_modules: &'a AnalysedModulesCollection, configuration: &Configuration) -> Self {
+    pub fn new(
+        analysed_modules: &'a AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Self {
         let filtered: Vec<&AnalysedModule> = analysed_modules
             .iter()
-            .filter(|analysed_module| !analysed_module.pathname.starts_with("spec") && !analysed_module.pathname.starts_with("test"))
+            .filter(|analysed_module| {
+                !analysed_module.pathname.starts_with("spec")
+                    && !analysed_module.pathname.starts_with("test")
+            })
             .collect();
-        let keys: Vec<f64> = filtered.iter().map(|analysed_module| analysed_module.coverage).collect();
-        let sorted = sort_by_numeric_keys(&keys).into_iter().map(|index| filtered[index]).collect();
+        let keys: Vec<f64> = filtered
+            .iter()
+            .map(|analysed_module| analysed_module.coverage)
+            .collect();
+        let sorted = sort_by_numeric_keys(&keys)
+            .into_iter()
+            .map(|index| filtered[index])
+            .collect();
         let page = Page::in_root(FILE_NAME, configuration);
         let header_links = page.header_links(FILE_NAME, configuration);
-        SimpleCovIndex { page, header_links, analysed_modules: sorted }
+        SimpleCovIndex {
+            page,
+            header_links,
+            analysed_modules: sorted,
+        }
     }
 
     pub fn render(&self, configuration: &Configuration) -> Vec<u8> {
@@ -48,7 +64,11 @@ impl<'a> SimpleCovIndex<'a> {
                 out.text("\n                  </div>\n                </td>\n              ");
             }
             out.text("\n              <td>\n                <ul class=\"nav nav-pills\">\n                  <li role=\"presentation\" >\n                    <a href=\"");
-            out.text(&self.page.file_path(&sub_ext(&analysed_module.pathname, ".html")));
+            out.text(
+                &self
+                    .page
+                    .file_path(&sub_ext(&analysed_module.pathname, ".html")),
+            );
             out.text("\">\n                      ");
             out.text(&analysed_module.name);
             out.text("\n                    </a>\n                  </li>\n                </ul>\n              </td>\n              <td>");

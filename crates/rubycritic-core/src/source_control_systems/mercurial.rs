@@ -16,11 +16,17 @@ pub fn revisions_count(path: &str) -> Result<i64> {
 
 /// `date_of_last_commit(path)`.
 pub fn date_of_last_commit(path: &str) -> Result<String> {
-    let output = backticks(&format!("hg log {} --template '{{date|isodate}}' --limit 1", shellescape(path)))?;
+    let output = backticks(&format!(
+        "hg log {} --template '{{date|isodate}}' --limit 1",
+        shellescape(path)
+    ))?;
     Ok(chomp(&output.stdout).to_string())
 }
 
 /// `String#chomp`: one trailing `\n`, `\r\n` or `\r` removed.
 pub fn chomp(text: &str) -> &str {
-    text.strip_suffix("\r\n").or_else(|| text.strip_suffix('\n')).or_else(|| text.strip_suffix('\r')).unwrap_or(text)
+    text.strip_suffix("\r\n")
+        .or_else(|| text.strip_suffix('\n'))
+        .or_else(|| text.strip_suffix('\r'))
+        .unwrap_or(text)
 }

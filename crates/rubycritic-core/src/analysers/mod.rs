@@ -26,9 +26,15 @@ use crate::source_locator::{SourceLocator, SourceLocatorOptions};
 /// `AllSmells: Exclude` lists get no module, and the smells
 /// `.rubycritic.yml` or the files' `# rubycritic:disable` comments turn off
 /// are dropped after the Reek smells are added.
-pub fn run(paths: &[String], configuration: &mut Configuration) -> Result<AnalysedModulesCollection> {
-    let source_locator =
-        source_locator_without_excluded_files(paths, &source_locator_options(configuration), &configuration.smell_settings)?;
+pub fn run(
+    paths: &[String],
+    configuration: &mut Configuration,
+) -> Result<AnalysedModulesCollection> {
+    let source_locator = source_locator_without_excluded_files(
+        paths,
+        &source_locator_options(configuration),
+        &configuration.smell_settings,
+    )?;
     let mut analysed_modules = AnalysedModulesCollection::new(&source_locator);
 
     let flay_smells = flay_smells::FlaySmells::new(&analysed_modules, configuration)?;
@@ -74,7 +80,8 @@ pub fn source_locator_options(configuration: &Configuration) -> SourceLocatorOpt
 
 /// `SourceLocator.new(paths)`.
 pub fn source_locator(paths: &[String], options: &SourceLocatorOptions) -> Result<SourceLocator> {
-    SourceLocator::new(paths, options).map_err(|error| Error::io(&error, "rb_sysopen", &paths.join(", ")))
+    SourceLocator::new(paths, options)
+        .map_err(|error| Error::io(&error, "rb_sysopen", &paths.join(", ")))
 }
 
 /// `SourceLocator.new(paths)`, without the files `AllSmells: Exclude` in

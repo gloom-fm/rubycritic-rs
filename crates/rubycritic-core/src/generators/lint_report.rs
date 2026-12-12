@@ -11,10 +11,20 @@ pub const FILE_NAME: &str = "lint.txt";
 
 /// `LintReport.new(analysed_modules).generate_report`: each module's lines,
 /// sorted by rating, joined with newlines.
-pub fn generate_report(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<()> {
-    let reports: Vec<String> = sorted_modules(analysed_modules).into_iter().map(render).collect();
+pub fn generate_report(
+    analysed_modules: &AnalysedModulesCollection,
+    configuration: &Configuration,
+) -> Result<()> {
+    let reports: Vec<String> = sorted_modules(analysed_modules)
+        .into_iter()
+        .map(render)
+        .collect();
     let file_directory = &configuration.root;
-    write_file(file_directory, &join(file_directory, FILE_NAME), reports.join("\n").as_bytes())
+    write_file(
+        file_directory,
+        &join(file_directory, FILE_NAME),
+        reports.join("\n").as_bytes(),
+    )
 }
 
 /// `templates/lint.erb`: `location: smell` for each smell.
@@ -23,7 +33,11 @@ fn render(analysed_module: &AnalysedModule) -> String {
         .smells
         .iter()
         .map(|smell| {
-            let location = smell.locations.first().map(|location| location.to_s()).unwrap_or_default();
+            let location = smell
+                .locations
+                .first()
+                .map(|location| location.to_s())
+                .unwrap_or_default();
             format!("{location}: {}\n", smell.to_s())
         })
         .collect()

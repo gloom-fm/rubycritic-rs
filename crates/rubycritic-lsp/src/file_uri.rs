@@ -11,15 +11,22 @@ pub fn to_path(uri: &Uri) -> Option<PathBuf> {
     // Skip the authority (empty in `file:///path`, `localhost` at most).
     let path = &rest[rest.find('/')?..];
     let path = path.split(['?', '#']).next().unwrap_or(path);
-    String::from_utf8(percent_decoded(path.as_bytes())).ok().map(PathBuf::from)
+    String::from_utf8(percent_decoded(path.as_bytes()))
+        .ok()
+        .map(PathBuf::from)
 }
 
 fn percent_decoded(bytes: &[u8]) -> Vec<u8> {
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
     while index < bytes.len() {
-        let hex = bytes.get(index + 1..index + 3).and_then(|hex| std::str::from_utf8(hex).ok());
-        match (bytes[index], hex.and_then(|hex| u8::from_str_radix(hex, 16).ok())) {
+        let hex = bytes
+            .get(index + 1..index + 3)
+            .and_then(|hex| std::str::from_utf8(hex).ok());
+        match (
+            bytes[index],
+            hex.and_then(|hex| u8::from_str_radix(hex, 16).ok()),
+        ) {
             (b'%', Some(byte)) => {
                 decoded.push(byte);
                 index += 3;
@@ -53,8 +60,13 @@ mod tests {
 
     #[test]
     fn decodes_the_path() {
-        let uri: Uri = "file:///home/me/my%20project/lib/caf%C3%A9.rb".parse().unwrap();
-        assert_eq!(to_path(&uri), Some(PathBuf::from("/home/me/my project/lib/café.rb")));
+        let uri: Uri = "file:///home/me/my%20project/lib/caf%C3%A9.rb"
+            .parse()
+            .unwrap();
+        assert_eq!(
+            to_path(&uri),
+            Some(PathBuf::from("/home/me/my project/lib/café.rb"))
+        );
     }
 
     #[test]
@@ -73,7 +85,10 @@ mod tests {
     fn encodes_and_decodes_the_same_path() {
         let path = Path::new("/home/me/my project/lib/café+1.rb");
         let uri = from_path(path);
-        assert_eq!(uri.as_str(), "file:///home/me/my%20project/lib/caf%C3%A9%2B1.rb");
+        assert_eq!(
+            uri.as_str(),
+            "file:///home/me/my%20project/lib/caf%C3%A9%2B1.rb"
+        );
         assert_eq!(to_path(&uri).as_deref(), Some(path));
     }
 }

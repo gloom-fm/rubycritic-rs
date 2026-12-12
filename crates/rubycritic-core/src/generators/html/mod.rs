@@ -22,20 +22,28 @@ use crate::error::{Error, Result};
 use crate::ruby_file::{expand_path, file_join, join, relative_path_from, sub_ext};
 
 /// `HtmlReport.new(analysed_modules).generate_report`.
-pub fn generate_report(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<()> {
+pub fn generate_report(
+    analysed_modules: &AnalysedModulesCollection,
+    configuration: &Configuration,
+) -> Result<()> {
     // `generators`: every page is set up (and its header links checked
     // against the files that exist) before any is written.
     let overview = overview::Overview::new(analysed_modules, configuration);
     let code_index = code_index::CodeIndex::new(analysed_modules, configuration);
     let smells_index = smells_index::SmellsIndex::new(analysed_modules, configuration);
     let simple_cov_index = simple_cov_index::SimpleCovIndex::new(analysed_modules, configuration);
-    let code_files: Vec<code_file::CodeFile> =
-        analysed_modules.iter().map(|analysed_module| code_file::CodeFile::new(analysed_module, configuration)).collect();
+    let code_files: Vec<code_file::CodeFile> = analysed_modules
+        .iter()
+        .map(|analysed_module| code_file::CodeFile::new(analysed_module, configuration))
+        .collect();
 
     write_page(&overview.page, &overview.render(configuration))?;
     write_page(&code_index.page, &code_index.render(configuration))?;
     write_page(&smells_index.page, &smells_index.render(configuration))?;
-    write_page(&simple_cov_index.page, &simple_cov_index.render(configuration))?;
+    write_page(
+        &simple_cov_index.page,
+        &simple_cov_index.render(configuration),
+    )?;
     for code_file in &code_files {
         write_page(&code_file.page, &code_file.render(configuration)?)?;
     }
@@ -60,9 +68,11 @@ fn copy_assets_to_report_directory(root: &str) -> Result<()> {
         let target = Path::new(root).join("assets").join(path);
         let display = target.to_string_lossy().into_owned();
         if let Some(directory) = target.parent() {
-            std::fs::create_dir_all(directory).map_err(|error| Error::io(&error, "rb_dir_s_mkdir", &display))?;
+            std::fs::create_dir_all(directory)
+                .map_err(|error| Error::io(&error, "rb_dir_s_mkdir", &display))?;
         }
-        std::fs::write(&target, contents).map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
+        std::fs::write(&target, contents)
+            .map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
     }
     Ok(())
 }
@@ -118,11 +128,20 @@ impl Page {
     /// `smell_location_path(location)`: the line in the location's page;
     /// when comparing branches, the page in the feature branch's report.
     fn smell_location_path(&self, location: &Location, configuration: &Configuration) -> String {
-        let smell_location = format!("{}#L{}", sub_ext(&location.pathname, ".html"), location.line);
+        let smell_location = format!(
+            "{}#L{}",
+            sub_ext(&location.pathname, ".html"),
+            location.line
+        );
         if configuration.compare_branches_mode() {
-            let feature_root_directory =
-                configuration.feature_root_directory.as_deref().expect("set when comparing branches");
-            self.file_path(&format!("{}/{smell_location}", expand_path(feature_root_directory)))
+            let feature_root_directory = configuration
+                .feature_root_directory
+                .as_deref()
+                .expect("set when comparing branches");
+            self.file_path(&format!(
+                "{}/{smell_location}",
+                expand_path(feature_root_directory)
+            ))
         } else {
             self.file_path(&smell_location)
         }
@@ -145,11 +164,15 @@ impl Page {
         if !configuration.compare_branches_mode() {
             return None;
         }
-        let directory = |directory: &Option<String>| directory.clone().expect("set when comparing branches");
+        let directory =
+            |directory: &Option<String>| directory.clone().expect("set when comparing branches");
         Some(HeaderLinks {
-            base_path: self.code_index_path(&directory(&configuration.base_root_directory), file_name),
-            feature_path: self.code_index_path(&directory(&configuration.feature_root_directory), file_name),
-            build_path: self.code_index_path(&directory(&configuration.compare_root_directory), file_name),
+            base_path: self
+                .code_index_path(&directory(&configuration.base_root_directory), file_name),
+            feature_path: self
+                .code_index_path(&directory(&configuration.feature_root_directory), file_name),
+            build_path: self
+                .code_index_path(&directory(&configuration.compare_root_directory), file_name),
         })
     }
 }
@@ -195,32 +218,50 @@ mod tests {
 
     #[test]
     fn file_path_in_the_root_directory_to_a_file_in_a_subdirectory() {
-        assert_eq!(page("foo.html").file_path("subdirectory/bar.html"), "subdirectory/bar.html");
+        assert_eq!(
+            page("foo.html").file_path("subdirectory/bar.html"),
+            "subdirectory/bar.html"
+        );
     }
 
     #[test]
     fn asset_path_in_the_root_directory() {
-        assert_eq!(page("foo.html").asset_path("stylesheets/application.css"), "assets/stylesheets/application.css");
+        assert_eq!(
+            page("foo.html").asset_path("stylesheets/application.css"),
+            "assets/stylesheets/application.css"
+        );
     }
 
     #[test]
     fn file_path_n_directories_deep_to_a_file_in_the_same_directory() {
-        assert_eq!(page("lets/go/crazy/foo.html").file_path("lets/go/crazy/bar.html"), "bar.html");
+        assert_eq!(
+            page("lets/go/crazy/foo.html").file_path("lets/go/crazy/bar.html"),
+            "bar.html"
+        );
     }
 
     #[test]
     fn file_path_n_directories_deep_to_a_file_in_the_root_directory() {
-        assert_eq!(page("lets/go/crazy/foo.html").file_path("bar.html"), "../../../bar.html");
+        assert_eq!(
+            page("lets/go/crazy/foo.html").file_path("bar.html"),
+            "../../../bar.html"
+        );
     }
 
     #[test]
     fn file_path_n_directories_deep_to_a_file_with_n_minus_1_directories_in_common() {
-        assert_eq!(page("lets/go/crazy/foo.html").file_path("lets/go/home/bar.html"), "../home/bar.html");
+        assert_eq!(
+            page("lets/go/crazy/foo.html").file_path("lets/go/home/bar.html"),
+            "../home/bar.html"
+        );
     }
 
     #[test]
     fn file_path_n_directories_deep_to_a_file_one_directory_deeper() {
-        assert_eq!(page("lets/go/crazy/foo.html").file_path("lets/go/crazy/everybody/bar.html"), "everybody/bar.html");
+        assert_eq!(
+            page("lets/go/crazy/foo.html").file_path("lets/go/crazy/everybody/bar.html"),
+            "everybody/bar.html"
+        );
     }
 
     #[test]

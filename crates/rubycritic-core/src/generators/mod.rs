@@ -20,6 +20,7 @@ pub fn sorted_modules(analysed_modules: &AnalysedModulesCollection) -> Vec<&Anal
 
 /// `FileUtils.mkdir_p(directory)` then `File.write(path, contents)`.
 pub(crate) fn write_file(directory: &str, path: &str, contents: &[u8]) -> Result<()> {
-    std::fs::create_dir_all(directory).map_err(|error| Error::io(&error, "rb_dir_s_mkdir", directory))?;
+    std::fs::create_dir_all(directory)
+        .map_err(|error| Error::io(&error, "rb_dir_s_mkdir", directory))?;
     std::fs::write(path, contents).map_err(|error| Error::io(&error, "rb_sysopen", path))
 }

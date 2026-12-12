@@ -59,7 +59,10 @@ impl Drop for CurrentDirectory {
 
 /// A new temporary directory.
 fn directory(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("rubycritic-source-control-perforce-{name}-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "rubycritic-source-control-perforce-{name}-{}",
+        std::process::id()
+    ));
     if directory.exists() {
         std::fs::remove_dir_all(&directory).unwrap();
     }
@@ -88,7 +91,11 @@ fn write_p4(directory: &Path, info: &str, fstat: &str) {
 /// original `PATH` for `sh` and `cat`.
 fn path_with(p4_directory: &Path) -> std::ffi::OsString {
     let original_path = std::env::var_os("PATH").unwrap_or_default();
-    let mut paths = vec![PathBuf::from("/some/path"), p4_directory.to_path_buf(), PathBuf::from("/other/useless_path")];
+    let mut paths = vec![
+        PathBuf::from("/some/path"),
+        p4_directory.to_path_buf(),
+        PathBuf::from("/other/useless_path"),
+    ];
     paths.extend(std::env::split_paths(&original_path));
     std::env::join_paths(paths).unwrap()
 }
@@ -111,7 +118,9 @@ const OUTSIDE_CLIENT_DIRECTORY: &str = "/somewhere/else/ruby_project/unit_test";
 
 #[test]
 fn supported_when_p4_is_installed_p4client_is_set_and_the_directory_is_under_the_client() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let bin = directory("supported");
     write_p4(&bin, &p4_info(IN_CLIENT_DIRECTORY), "");
     let _path = Variable::set("PATH", Some(&path_with(&bin)));
@@ -123,7 +132,9 @@ fn supported_when_p4_is_installed_p4client_is_set_and_the_directory_is_under_the
 
 #[test]
 fn not_supported_when_no_p4_executable_is_found() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let bin = directory("no-p4");
     let _path = Variable::set("PATH", Some(&path_with(&bin)));
     let _p4_client = Variable::set("P4CLIENT", None);
@@ -134,7 +145,9 @@ fn not_supported_when_no_p4_executable_is_found() {
 
 #[test]
 fn not_supported_when_p4client_is_not_set() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let bin = directory("no-client");
     write_p4(&bin, &p4_info(IN_CLIENT_DIRECTORY), "");
     let _path = Variable::set("PATH", Some(&path_with(&bin)));
@@ -146,7 +159,9 @@ fn not_supported_when_p4client_is_not_set() {
 
 #[test]
 fn not_supported_when_the_current_directory_is_not_under_the_client() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let bin = directory("outside-client");
     write_p4(&bin, &p4_info(OUTSIDE_CLIENT_DIRECTORY), "");
     let _path = Variable::set("PATH", Some(&path_with(&bin)));
@@ -176,7 +191,9 @@ fn p4_stats(client: &Path) -> String {
 /// Runs `test` in a client directory, with a `p4` whose `fstat` prints
 /// [`p4_stats`], then checks that `p4` ran once.
 fn with_client(name: &str, test: impl FnOnce(&mut Perforce)) {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let client = directory(name);
     write_p4(&client, "", &p4_stats(&client));
     let _path = Variable::set("PATH", Some(&path_with(&client)));
@@ -211,8 +228,14 @@ fn retrieves_the_date_of_the_last_commit_of_the_ruby_files() {
     // after it is set.
     with_client("dates", |system| {
         let _tz = Variable::set("TZ", Some("utc".as_ref()));
-        assert_eq!(system.date_of_last_commit("a_ruby_file.rb").unwrap(), "2016-09-05 11:39:11 +0000");
-        assert_eq!(system.date_of_last_commit("second_ruby_file.rb").unwrap(), "2016-05-30 09:47:48 +0000");
+        assert_eq!(
+            system.date_of_last_commit("a_ruby_file.rb").unwrap(),
+            "2016-09-05 11:39:11 +0000"
+        );
+        assert_eq!(
+            system.date_of_last_commit("second_ruby_file.rb").unwrap(),
+            "2016-05-30 09:47:48 +0000"
+        );
     });
 }
 

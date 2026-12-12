@@ -22,14 +22,21 @@ fn smell(context: &str) -> Smell {
 fn intersection(a: &[Smell], b: &[Smell]) -> Vec<Smell> {
     let b: HashSet<&Smell> = b.iter().collect();
     let mut seen = HashSet::new();
-    a.iter().filter(|smell| b.contains(smell) && seen.insert(*smell)).cloned().collect()
+    a.iter()
+        .filter(|smell| b.contains(smell) && seen.insert(*smell))
+        .cloned()
+        .collect()
 }
 
 /// `Array#|`: the elements of `a` then `b`, without duplicates, compared
 /// by `hash` and `eql?`.
 fn union(a: &[Smell], b: &[Smell]) -> Vec<Smell> {
     let mut seen = HashSet::new();
-    a.iter().chain(b).filter(|smell| seen.insert(*smell)).cloned().collect()
+    a.iter()
+        .chain(b)
+        .filter(|smell| seen.insert(*smell))
+        .cloned()
+        .collect()
 }
 
 #[test]
@@ -41,5 +48,8 @@ fn implements_set_intersection() {
 #[test]
 fn implements_set_union() {
     let (smell1, smell2, smell3) = (smell("#bar"), smell("#bar"), smell("#foo"));
-    assert_eq!(union(&[smell1.clone(), smell3.clone()], &[smell2]), [smell1, smell3]);
+    assert_eq!(
+        union(&[smell1.clone(), smell3.clone()], &[smell2]),
+        [smell1, smell3]
+    );
 }

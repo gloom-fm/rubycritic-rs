@@ -22,7 +22,11 @@ pub fn rating_lens(analysed_module: &AnalysedModule) -> CodeLens {
         range: Range::new(Position::new(0, 0), Position::new(0, 0)),
         // The server does not resolve lenses, so the lens carries its
         // title in a command. The server has no command to run.
-        command: Some(Command { title, command: String::new(), arguments: None }),
+        command: Some(Command {
+            title,
+            command: String::new(),
+            arguments: None,
+        }),
         data: Some(serde_json::json!({ "rating": rating })),
     }
 }
@@ -33,12 +37,22 @@ mod tests {
 
     #[test]
     fn the_title_has_the_rating_cost_complexity_and_duplication_and_the_data_has_the_rating() {
-        let analysed_module = AnalysedModule { complexity: 96.0, duplication: 50, ..AnalysedModule::new("lib/foo.rb") };
+        let analysed_module = AnalysedModule {
+            complexity: 96.0,
+            duplication: 50,
+            ..AnalysedModule::new("lib/foo.rb")
+        };
 
         let lens = rating_lens(&analysed_module);
 
-        assert_eq!(lens.range, Range::new(Position::new(0, 0), Position::new(0, 0)));
-        assert_eq!(lens.command.unwrap().title, "Rating: B  (cost 3.84, complexity 96.0, duplication 50)");
+        assert_eq!(
+            lens.range,
+            Range::new(Position::new(0, 0), Position::new(0, 0))
+        );
+        assert_eq!(
+            lens.command.unwrap().title,
+            "Rating: B  (cost 3.84, complexity 96.0, duplication 50)"
+        );
         assert_eq!(lens.data, Some(serde_json::json!({ "rating": "B" })));
     }
 }

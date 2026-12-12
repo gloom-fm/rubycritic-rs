@@ -19,8 +19,14 @@ const FORMAT_VERSION: i64 = 1;
 /// values `Smell#==` compares (`context`, `message`, `score`, `type`).
 pub fn load(file: &Path) -> Result<Vec<Smell>> {
     let display = file.to_string_lossy();
-    let text = std::fs::read_to_string(file).map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
-    let not_a_snapshot = || Error::exception("TypeError", format!("{display} is not a rubycritic-rs snapshot"));
+    let text =
+        std::fs::read_to_string(file).map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
+    let not_a_snapshot = || {
+        Error::exception(
+            "TypeError",
+            format!("{display} is not a rubycritic-rs snapshot"),
+        )
+    };
     let snapshot: Value = serde_json::from_str(&text).map_err(|_| not_a_snapshot())?;
     if snapshot["format"] != FORMAT || snapshot["version"] != FORMAT_VERSION {
         return Err(not_a_snapshot());
@@ -29,7 +35,12 @@ pub fn load(file: &Path) -> Result<Vec<Smell>> {
     smells
         .iter()
         .map(|smell| {
-            let text = |key: &str| smell[key].as_str().map(str::to_string).ok_or_else(not_a_snapshot);
+            let text = |key: &str| {
+                smell[key]
+                    .as_str()
+                    .map(str::to_string)
+                    .ok_or_else(not_a_snapshot)
+            };
             Ok(Smell {
                 context: text("context")?,
                 cost: 0,
@@ -48,7 +59,8 @@ pub fn load(file: &Path) -> Result<Vec<Smell>> {
 pub fn dump(file: &Path, smells: &[&Smell]) -> Result<()> {
     let display = file.to_string_lossy();
     if let Some(directory) = file.parent() {
-        std::fs::create_dir_all(directory).map_err(|error| Error::io(&error, "rb_dir_s_mkdir", &display))?;
+        std::fs::create_dir_all(directory)
+            .map_err(|error| Error::io(&error, "rb_dir_s_mkdir", &display))?;
     }
     let smells: Vec<Value> = smells
         .iter()
@@ -57,7 +69,8 @@ pub fn dump(file: &Path, smells: &[&Smell]) -> Result<()> {
         })
         .collect();
     let snapshot = json!({ "format": FORMAT, "version": FORMAT_VERSION, "smells": smells });
-    std::fs::write(file, snapshot.to_string()).map_err(|error| Error::io(&error, "rb_sysopen", &display))
+    std::fs::write(file, snapshot.to_string())
+        .map_err(|error| Error::io(&error, "rb_sysopen", &display))
 }
 
 #[cfg(test)]
@@ -66,7 +79,8 @@ mod tests {
 
     #[test]
     fn smells_round_trip() {
-        let file = std::env::temp_dir().join(format!("rubycritic-snapshot-{}/a/b", std::process::id()));
+        let file =
+            std::env::temp_dir().join(format!("rubycritic-snapshot-{}/a/b", std::process::id()));
         let smell = Smell {
             context: "A#b".to_string(),
             cost: 3,

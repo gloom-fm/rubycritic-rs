@@ -35,13 +35,21 @@ impl Drop for Variable {
 
 #[test]
 fn opens_the_report_with_the_browser() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let directory = std::env::temp_dir().join(format!("rubycritic-browser-{}", std::process::id()));
     std::fs::create_dir_all(&directory).unwrap();
     let opened = directory.join("opened");
     let script = directory.join("browser");
-    std::fs::write(&script, format!("#!/bin/sh\nprintf '%s' \"$1\" > {}.tmp\nmv {0}.tmp {0}\n", opened.display()))
-        .unwrap();
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nprintf '%s' \"$1\" > {}.tmp\nmv {0}.tmp {0}\n",
+            opened.display()
+        ),
+    )
+    .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
     let _browser = Variable::set("BROWSER", &script);
 
@@ -51,6 +59,9 @@ fn opens_the_report_with_the_browser() {
     while !opened.exists() && start.elapsed() < Duration::from_secs(10) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    assert_eq!(std::fs::read_to_string(&opened).unwrap(), "tmp/rubycritic/overview.html");
+    assert_eq!(
+        std::fs::read_to_string(&opened).unwrap(),
+        "tmp/rubycritic/overview.html"
+    );
     std::fs::remove_dir_all(directory).unwrap();
 }

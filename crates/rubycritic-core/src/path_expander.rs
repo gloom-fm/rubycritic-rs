@@ -25,7 +25,10 @@ pub fn filter_files(files: Vec<String>, ignore: &Path) -> io::Result<Vec<String>
     }
     let text = std::fs::read_to_string(ignore)?;
     let patterns = IgnorePatterns::parse(&text);
-    Ok(files.into_iter().filter(|file| !patterns.ignores(file)).collect())
+    Ok(files
+        .into_iter()
+        .filter(|file| !patterns.ignores(file))
+        .collect())
 }
 
 /// The patterns of an ignore file, expanded.
@@ -40,7 +43,11 @@ struct IgnorePatterns {
 
 impl IgnorePatterns {
     fn parse(text: &str) -> Self {
-        let mut patterns = IgnorePatterns { directories: Vec::new(), globs: Vec::new(), paths: Vec::new() };
+        let mut patterns = IgnorePatterns {
+            directories: Vec::new(),
+            globs: Vec::new(),
+            paths: Vec::new(),
+        };
         for line in ruby_split_lines(text) {
             if !line.contains('/') {
                 patterns.globs.push(expand_path(line));
@@ -56,9 +63,17 @@ impl IgnorePatterns {
     fn ignores(&self, file: &str) -> bool {
         let file = expand_path(file);
         let directory = ruby_dirname(&file);
-        self.directories.iter().any(|pattern| fnmatch(pattern, &directory, true, false))
-            || self.globs.iter().any(|pattern| fnmatch(pattern, &file, false, false))
-            || self.paths.iter().any(|pattern| fnmatch(pattern, &file, true, false))
+        self.directories
+            .iter()
+            .any(|pattern| fnmatch(pattern, &directory, true, false))
+            || self
+                .globs
+                .iter()
+                .any(|pattern| fnmatch(pattern, &file, false, false))
+            || self
+                .paths
+                .iter()
+                .any(|pattern| fnmatch(pattern, &file, true, false))
     }
 }
 
@@ -83,7 +98,10 @@ mod tests {
 
     #[test]
     fn patterns_follow_the_three_kinds() {
-        let current = std::env::current_dir().unwrap().to_string_lossy().into_owned();
+        let current = std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         let patterns = IgnorePatterns::parse("*_spec.rb\nvendor/\nlib/generated/*.rb\n");
         assert!(patterns.ignores("spec/models/user_spec.rb"));
         assert!(patterns.ignores("vendor/a.rb"));

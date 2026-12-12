@@ -7,7 +7,10 @@ use crate::generators::{console_report, html, json_report, lint_report};
 
 /// `Reporter.generate_report(analysed_modules)`: each distinct format (a
 /// missing format reports as HTML, separately from `html`).
-pub fn generate_report(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<()> {
+pub fn generate_report(
+    analysed_modules: &AnalysedModulesCollection,
+    configuration: &Configuration,
+) -> Result<()> {
     let mut formats: Vec<Option<Format>> = Vec::new();
     for format in &configuration.formats {
         if !formats.contains(format) {

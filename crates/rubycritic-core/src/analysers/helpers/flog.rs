@@ -4,7 +4,8 @@
 use std::path::Path;
 
 use flog_core::{
-    handle_syntax_error, score_file, score_source, FileOutcome, FileResult, FlogException, SyntaxErrorException,
+    handle_syntax_error, score_file, score_source, FileOutcome, FileResult, FlogException,
+    SyntaxErrorException,
 };
 
 use crate::configuration::Configuration;
@@ -52,7 +53,10 @@ impl Flog {
             let result = score_file(path, true, &self.ruby_version);
             match &result.outcome {
                 FileOutcome::Scored | FileOutcome::Unreadable => self.flog.merge(&result),
-                FileOutcome::SyntaxError { message, looks_like_erb } => {
+                FileOutcome::SyntaxError {
+                    message,
+                    looks_like_erb,
+                } => {
                     let inspect = format!("#<{SYNTAX_ERROR_CLASS}: {message}>");
                     let exception = SyntaxErrorException {
                         path,
@@ -61,7 +65,8 @@ impl Flog {
                         inspect: &inspect,
                         backtrace: &[],
                     };
-                    let looks_like_erb = *looks_like_erb || inspect.contains("<%") || inspect.contains("%>");
+                    let looks_like_erb =
+                        *looks_like_erb || inspect.contains("<%") || inspect.contains("%>");
                     let handling = handle_syntax_error(&exception, looks_like_erb, false, true);
                     for warning in &handling.warnings {
                         eprintln!("{warning}");

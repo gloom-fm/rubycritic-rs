@@ -17,7 +17,10 @@ pub enum Error {
 
 impl Error {
     pub fn exception(class: &str, message: impl Into<String>) -> Self {
-        Error::Exception { class: class.to_string(), message: message.into() }
+        Error::Exception {
+            class: class.to_string(),
+            message: message.into(),
+        }
     }
 
     /// `Errno::*` from an I/O error, with Ruby's `"#{strerror} @ #{function} - #{path}"`.

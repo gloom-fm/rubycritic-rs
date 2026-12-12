@@ -43,7 +43,11 @@ const EXCLUDE: &str = "Exclude";
 /// The names of [`Analyser`]s.
 const ANALYSER_NAMES: [&str; 3] = ["Flay", "Flog", "Reek"];
 /// The smells Flay and Flog find. Reek's are its detectors' names.
-const FLAY_AND_FLOG_SMELL_NAMES: [&str; 3] = ["Flay/DuplicateCode", "Flog/HighComplexity", "Flog/VeryHighComplexity"];
+const FLAY_AND_FLOG_SMELL_NAMES: [&str; 3] = [
+    "Flay/DuplicateCode",
+    "Flog/HighComplexity",
+    "Flog/VeryHighComplexity",
+];
 
 /// The `HIGH_COMPLEXITY_SCORE_THRESHOLD` of a run with no `Score` set.
 pub const DEFAULT_HIGH_COMPLEXITY_SCORE: i64 = 25;
@@ -128,12 +132,15 @@ impl SmellSettings {
     /// `smell_type` in the file at `path`, relative to the root.
     pub fn smell_disabled(&self, analyser: Analyser, smell_type: &str, path: &str) -> bool {
         let smell_name = format!("{}/{smell_type}", analyser.name());
-        !self.smell_enabled(analyser.name(), &smell_name) || self.smell_excluded(analyser.name(), &smell_name, path)
+        !self.smell_enabled(analyser.name(), &smell_name)
+            || self.smell_excluded(analyser.name(), &smell_name, path)
     }
 
     /// The smell's `Enabled`, or else its analyser's, or else `true`.
     fn smell_enabled(&self, analyser_name: &str, smell_name: &str) -> bool {
-        self.enabled(smell_name).or_else(|| self.enabled(analyser_name)).unwrap_or(true)
+        self.enabled(smell_name)
+            .or_else(|| self.enabled(analyser_name))
+            .unwrap_or(true)
     }
 
     fn enabled(&self, name: &str) -> Option<bool> {
@@ -163,8 +170,12 @@ impl EngineSettings {
     /// compared against.
     pub fn flog(&self) -> (i64, i64) {
         (
-            self.flog.high_score.unwrap_or(DEFAULT_HIGH_COMPLEXITY_SCORE),
-            self.flog.very_high_score.unwrap_or(DEFAULT_VERY_HIGH_COMPLEXITY_SCORE),
+            self.flog
+                .high_score
+                .unwrap_or(DEFAULT_HIGH_COMPLEXITY_SCORE),
+            self.flog
+                .very_high_score
+                .unwrap_or(DEFAULT_VERY_HIGH_COMPLEXITY_SCORE),
         )
     }
 
@@ -193,10 +204,17 @@ pub fn is_smell_key(key: &str) -> bool {
     key == ALL_SMELLS || ANALYSER_NAMES.contains(&key) || key.contains('/')
 }
 
-fn section_hash<'a>(key: &str, value: &'a Value, filename: &str) -> Result<&'a IndexMap<String, Value>> {
+fn section_hash<'a>(
+    key: &str,
+    value: &'a Value,
+    filename: &str,
+) -> Result<&'a IndexMap<String, Value>> {
     match value {
         Value::Hash(section) => Ok(section),
-        other => Err(argument_error(format!("{key} in {filename} must be a Hash, not {}", other.inspect()))),
+        other => Err(argument_error(format!(
+            "{key} in {filename} must be a Hash, not {}",
+            other.inspect()
+        ))),
     }
 }
 
@@ -206,7 +224,14 @@ fn parse_all_smells(section: &IndexMap<String, Value>, filename: &str) -> Result
     for (key, value) in section {
         match key.as_str() {
             EXCLUDE => exclude = parse_exclude(ALL_SMELLS, value, filename)?,
-            other => return Err(unknown_key_error(ALL_SMELLS, other, &[EXCLUDE.to_string()], filename)),
+            other => {
+                return Err(unknown_key_error(
+                    ALL_SMELLS,
+                    other,
+                    &[EXCLUDE.to_string()],
+                    filename,
+                ))
+            }
         }
     }
     Ok(exclude)
@@ -230,7 +255,9 @@ pub fn check_smell_name(name: &str, filename: &str) -> Result<()> {
 
 /// The analysers' names, then the names of the smells they find.
 fn smell_names() -> Vec<String> {
-    let reek_smell_names = DETECTORS.iter().map(|detector| format!("Reek/{}", detector.smell_type));
+    let reek_smell_names = DETECTORS
+        .iter()
+        .map(|detector| format!("Reek/{}", detector.smell_type));
     ANALYSER_NAMES
         .iter()
         .chain(FLAY_AND_FLOG_SMELL_NAMES.iter())
@@ -252,7 +279,12 @@ fn parse_smell_setting(
             EXCLUDE => setting.exclude = parse_exclude(name, value, filename)?,
             other => {
                 if !parse_engine_option(name, other, value, engines, filename)? {
-                    return Err(unknown_key_error(name, other, &known_keys_of(name), filename));
+                    return Err(unknown_key_error(
+                        name,
+                        other,
+                        &known_keys_of(name),
+                        filename,
+                    ));
                 }
             }
         }
@@ -271,11 +303,21 @@ fn known_keys_of(name: &str) -> Vec<String> {
 /// name that takes none.
 fn engine_options(name: &str) -> Vec<(String, String)> {
     match name {
-        "Flay" => vec![("Mass".to_string(), "mass".to_string()), ("Fuzzy".to_string(), "fuzzy".to_string())],
-        "Flog/HighComplexity" | "Flog/VeryHighComplexity" => vec![("Score".to_string(), "score".to_string())],
+        "Flay" => vec![
+            ("Mass".to_string(), "mass".to_string()),
+            ("Fuzzy".to_string(), "fuzzy".to_string()),
+        ],
+        "Flog/HighComplexity" | "Flog/VeryHighComplexity" => {
+            vec![("Score".to_string(), "score".to_string())]
+        }
         other => {
-            let Some(smell_type) = other.strip_prefix("Reek/") else { return Vec::new() };
-            let Some(detector) = DETECTORS.iter().find(|detector| detector.smell_type == smell_type) else {
+            let Some(smell_type) = other.strip_prefix("Reek/") else {
+                return Vec::new();
+            };
+            let Some(detector) = DETECTORS
+                .iter()
+                .find(|detector| detector.smell_type == smell_type)
+            else {
                 return Vec::new();
             };
             detector
@@ -298,7 +340,10 @@ fn parse_engine_option(
     engines: &mut EngineSettings,
     filename: &str,
 ) -> Result<bool> {
-    let Some((_, engine_key)) = engine_options(name).into_iter().find(|(file_key, _)| file_key == key) else {
+    let Some((_, engine_key)) = engine_options(name)
+        .into_iter()
+        .find(|(file_key, _)| file_key == key)
+    else {
         return Ok(false);
     };
     match name {
@@ -321,9 +366,15 @@ fn parse_engine_option(
             }
         }
         _ => {
-            let smell_type = name.strip_prefix("Reek/").expect("the only names with options left");
+            let smell_type = name
+                .strip_prefix("Reek/")
+                .expect("the only names with options left");
             let value = reek_option_value(name, key, &engine_key, value, filename)?;
-            engines.reek.entry(smell_type.to_string()).or_default().insert(engine_key, value);
+            engines
+                .reek
+                .entry(smell_type.to_string())
+                .or_default()
+                .insert(engine_key, value);
         }
     }
     Ok(true)
@@ -351,9 +402,17 @@ fn whole(name: &str, key: &str, value: &Value, filename: &str) -> Result<i64> {
 /// comes from Reek's own default for it, so the two stay in step: a whole
 /// number where the default is an Integer, `true` or `false` where it is a
 /// Bool, Strings where it is an Array.
-fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filename: &str) -> Result<Value> {
+fn reek_option_value(
+    name: &str,
+    file_key: &str,
+    key: &str,
+    value: &Value,
+    filename: &str,
+) -> Result<Value> {
     let smell_type = name.strip_prefix("Reek/").expect("a Reek detector's name");
-    let Some(default) = reek_core::detectors::find(smell_type).map(|detector| detector.default_config()) else {
+    let Some(default) =
+        reek_core::detectors::find(smell_type).map(|detector| detector.default_config())
+    else {
         return Ok(value.clone());
     };
     match default.get(key) {
@@ -373,7 +432,13 @@ fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filen
             let as_patterns = matches!(key, "accept" | "reject");
             let converted = items
                 .iter()
-                .map(|text| if as_patterns { pattern(text, filename) } else { Ok(Value::Str(text.clone())) })
+                .map(|text| {
+                    if as_patterns {
+                        pattern(text, filename)
+                    } else {
+                        Ok(Value::Str(text.clone()))
+                    }
+                })
                 .collect::<Result<Vec<_>>>()?;
             Ok(Value::Array(converted))
         }
@@ -383,7 +448,10 @@ fn reek_option_value(name: &str, file_key: &str, key: &str, value: &Value, filen
 
 fn array_of_strings(name: &str, key: &str, value: &Value, filename: &str) -> Result<Vec<String>> {
     let wrong_type = || {
-        argument_error(format!("{name}: {key} in {filename} must be an Array of Strings, not {}", value.inspect()))
+        argument_error(format!(
+            "{name}: {key} in {filename} must be an Array of Strings, not {}",
+            value.inspect()
+        ))
     };
     let Value::Array(items) = value else {
         return Err(wrong_type());
@@ -407,12 +475,18 @@ fn pattern(text: &str, filename: &str) -> Result<Value> {
     let source = &text[1..text.len() - 1];
     match RubyRegexp::new(source, "") {
         Ok(regexp) => Ok(Value::Regexp(regexp)),
-        Err(message) => Err(Error::exception("RegexpError", format!("{message}: /{source}/ (in {filename})"))),
+        Err(message) => Err(Error::exception(
+            "RegexpError",
+            format!("{message}: /{source}/ (in {filename})"),
+        )),
     }
 }
 
 fn not_a_whole_number(name: &str, key: &str, value: &Value, filename: &str) -> Error {
-    argument_error(format!("{name}: {key} in {filename} must be a whole number, not {}", value.inspect()))
+    argument_error(format!(
+        "{name}: {key} in {filename} must be a whole number, not {}",
+        value.inspect()
+    ))
 }
 
 /// `max_statements` as `.rubycritic.yml` capitalizes an engine key:
@@ -442,7 +516,10 @@ fn parse_enabled(name: &str, value: &Value, filename: &str) -> Result<bool> {
 /// An Array of glob Strings.
 fn parse_exclude(name: &str, value: &Value, filename: &str) -> Result<Vec<String>> {
     let not_strings = || {
-        argument_error(format!("{name}: {EXCLUDE} in {filename} must be an Array of Strings, not {}", value.inspect()))
+        argument_error(format!(
+            "{name}: {EXCLUDE} in {filename} must be an Array of Strings, not {}",
+            value.inspect()
+        ))
     };
     let Value::Array(items) = value else {
         return Err(not_strings());
@@ -471,7 +548,11 @@ fn join_or(items: &[String]) -> String {
         [] => String::new(),
         [first, second] => format!("{first} or {second}"),
         [first] => first.clone(),
-        _ => format!("{}, or {}", items[..items.len() - 1].join(", "), items[items.len() - 1]),
+        _ => format!(
+            "{}, or {}",
+            items[..items.len() - 1].join(", "),
+            items[items.len() - 1]
+        ),
     }
 }
 
@@ -482,7 +563,9 @@ pub(crate) fn argument_error(message: String) -> Error {
 /// `File.fnmatch?(pattern, path, File::FNM_PATHNAME | File::FNM_EXTGLOB)`
 /// for any of `patterns`, as RuboCop matches `Exclude`.
 fn matches_any(patterns: &[String], path: &str) -> bool {
-    patterns.iter().any(|pattern| fnmatch(pattern, path, true, true))
+    patterns
+        .iter()
+        .any(|pattern| fnmatch(pattern, path, true, true))
 }
 
 #[cfg(test)]
@@ -517,16 +600,25 @@ mod tests {
 
     #[test]
     fn exclude_disables_the_smell_in_matching_files() {
-        let settings = parse("Reek/FeatureEnvy:\n  Exclude:\n    - \"app/{serializers,presenters}/**/*.rb\"\n").unwrap();
+        let settings = parse(
+            "Reek/FeatureEnvy:\n  Exclude:\n    - \"app/{serializers,presenters}/**/*.rb\"\n",
+        )
+        .unwrap();
         assert!(settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "app/serializers/a.rb"));
         assert!(settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "app/presenters/b/c.rb"));
         assert!(!settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "app/models/a.rb"));
-        assert!(!settings.smell_disabled(Analyser::Reek, "UtilityFunction", "app/serializers/a.rb"));
+        assert!(!settings.smell_disabled(
+            Analyser::Reek,
+            "UtilityFunction",
+            "app/serializers/a.rb"
+        ));
     }
 
     #[test]
     fn all_smells_exclude_excludes_files() {
-        let settings = parse("AllSmells:\n  Exclude:\n    - \"db/schema.rb\"\n    - \"vendor/**/*\"\n").unwrap();
+        let settings =
+            parse("AllSmells:\n  Exclude:\n    - \"db/schema.rb\"\n    - \"vendor/**/*\"\n")
+                .unwrap();
         assert!(settings.file_excluded("db/schema.rb"));
         assert!(settings.file_excluded("vendor/gems/a/lib/a.rb"));
         assert!(!settings.file_excluded("db/seeds.rb"));
@@ -535,7 +627,8 @@ mod tests {
 
     #[test]
     fn an_analyser_name_covers_its_smells() {
-        let settings = parse("Flog:\n  Enabled: false\nFlay:\n  Exclude:\n    - \"spec/**/*\"\n").unwrap();
+        let settings =
+            parse("Flog:\n  Enabled: false\nFlay:\n  Exclude:\n    - \"spec/**/*\"\n").unwrap();
         assert!(settings.smell_disabled(Analyser::Flog, "HighComplexity", "lib/a.rb"));
         assert!(settings.smell_disabled(Analyser::Flog, "VeryHighComplexity", "lib/a.rb"));
         assert!(settings.smell_disabled(Analyser::Flay, "DuplicateCode", "spec/a_spec.rb"));
@@ -545,18 +638,22 @@ mod tests {
 
     #[test]
     fn the_smell_names_enabled_wins_over_its_analysers() {
-        let settings = parse("Flog:\n  Enabled: false\nFlog/VeryHighComplexity:\n  Enabled: true\n").unwrap();
+        let settings =
+            parse("Flog:\n  Enabled: false\nFlog/VeryHighComplexity:\n  Enabled: true\n").unwrap();
         assert!(settings.smell_disabled(Analyser::Flog, "HighComplexity", "lib/a.rb"));
         assert!(!settings.smell_disabled(Analyser::Flog, "VeryHighComplexity", "lib/a.rb"));
 
-        let settings = parse("Reek/FeatureEnvy:\n  Enabled: false\nReek:\n  Enabled: true\n").unwrap();
+        let settings =
+            parse("Reek/FeatureEnvy:\n  Enabled: false\nReek:\n  Enabled: true\n").unwrap();
         assert!(settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "lib/a.rb"));
     }
 
     #[test]
     fn the_smells_and_its_analysers_exclude_both_apply() {
-        let settings =
-            parse("Reek:\n  Exclude: [\"spec/**/*\"]\nReek/FeatureEnvy:\n  Exclude: [\"app/**/*\"]\n").unwrap();
+        let settings = parse(
+            "Reek:\n  Exclude: [\"spec/**/*\"]\nReek/FeatureEnvy:\n  Exclude: [\"app/**/*\"]\n",
+        )
+        .unwrap();
         assert!(settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "spec/a_spec.rb"));
         assert!(settings.smell_disabled(Analyser::Reek, "FeatureEnvy", "app/a.rb"));
         assert!(!settings.smell_disabled(Analyser::Reek, "UtilityFunction", "app/a.rb"));
@@ -564,7 +661,10 @@ mod tests {
 
     #[test]
     fn other_keys_are_left_alone() {
-        assert_eq!(parse("paths: [lib]\nformats: [json]\nFlgo: 1\n").unwrap(), SmellSettings::default());
+        assert_eq!(
+            parse("paths: [lib]\nformats: [json]\nFlgo: 1\n").unwrap(),
+            SmellSettings::default()
+        );
     }
 
     #[test]
@@ -585,7 +685,8 @@ mod tests {
             message(parse("Flay/HighComplexity:\n  Enabled: false\n")),
             "Unknown smell \"Flay/HighComplexity\" in ./.rubycritic.yml\nDid you mean?  Flog/HighComplexity"
         );
-        assert!(message(parse("Reek/BaseDetector:\n  Enabled: false\n")).starts_with("Unknown smell \"Reek/BaseDetector\""));
+        assert!(message(parse("Reek/BaseDetector:\n  Enabled: false\n"))
+            .starts_with("Unknown smell \"Reek/BaseDetector\""));
     }
 
     #[test]
@@ -602,8 +703,14 @@ mod tests {
 
     #[test]
     fn a_value_of_the_wrong_type_raises() {
-        assert_eq!(message(parse("Flog:\n")), "Flog in ./.rubycritic.yml must be a Hash, not nil");
-        assert_eq!(message(parse("AllSmells: [a]\n")), "AllSmells in ./.rubycritic.yml must be a Hash, not [\"a\"]");
+        assert_eq!(
+            message(parse("Flog:\n")),
+            "Flog in ./.rubycritic.yml must be a Hash, not nil"
+        );
+        assert_eq!(
+            message(parse("AllSmells: [a]\n")),
+            "AllSmells in ./.rubycritic.yml must be a Hash, not [\"a\"]"
+        );
         assert_eq!(
             message(parse("Flog:\n  Enabled: 'no'\n")),
             "Flog: Enabled in ./.rubycritic.yml must be true or false, not \"no\""
@@ -624,7 +731,13 @@ mod tests {
             "Flay:\n  Mass: 20\n  Fuzzy: 2\nFlog/HighComplexity:\n  Score: 30\nFlog/VeryHighComplexity:\n  Score: 70\n",
         )
         .unwrap();
-        assert_eq!(settings.engines().flay(), FlaySettings { mass: Some(20), fuzzy: Some(2) });
+        assert_eq!(
+            settings.engines().flay(),
+            FlaySettings {
+                mass: Some(20),
+                fuzzy: Some(2)
+            }
+        );
         assert_eq!(settings.engines().flog(), (30, 70));
     }
 
@@ -640,11 +753,17 @@ mod tests {
             "Reek/NestedIterators:\n  MaxAllowedNesting: 2\n  IgnoreIterators: [each_with_object]\n",
         )
         .unwrap();
-        let options = settings.engines().reek_overlay().get("NestedIterators").expect("holds the detector");
+        let options = settings
+            .engines()
+            .reek_overlay()
+            .get("NestedIterators")
+            .expect("holds the detector");
         assert_eq!(options.get("max_allowed_nesting"), Some(&Value::Int(2)));
         assert_eq!(
             options.get("ignore_iterators"),
-            Some(&Value::Array(vec![Value::Str("each_with_object".to_string())]))
+            Some(&Value::Array(vec![Value::Str(
+                "each_with_object".to_string()
+            )]))
         );
     }
 
@@ -667,36 +786,61 @@ mod tests {
     #[test]
     fn a_whole_float_reek_limit_is_an_integer() {
         let settings = parse("Reek/TooManyStatements:\n  MaxStatements: 5.0\n").unwrap();
-        let options = settings.engines().reek_overlay().get("TooManyStatements").unwrap();
+        let options = settings
+            .engines()
+            .reek_overlay()
+            .get("TooManyStatements")
+            .unwrap();
         assert_eq!(options.get("max_statements"), Some(&Value::Int(5)));
     }
 
     #[test]
     fn an_accept_reject_list_between_slashes_is_a_pattern() {
-        let settings = parse("Reek/UncommunicativeVariableName:\n  Accept: [\"^_$\", \"/^x$/\"]\n").unwrap();
-        let options = settings.engines().reek_overlay().get("UncommunicativeVariableName").unwrap();
-        let Value::Array(items) = options.get("accept").expect("accept is set") else { panic!("not an Array") };
+        let settings =
+            parse("Reek/UncommunicativeVariableName:\n  Accept: [\"^_$\", \"/^x$/\"]\n").unwrap();
+        let options = settings
+            .engines()
+            .reek_overlay()
+            .get("UncommunicativeVariableName")
+            .unwrap();
+        let Value::Array(items) = options.get("accept").expect("accept is set") else {
+            panic!("not an Array")
+        };
         assert_eq!(items[0], Value::Str("^_$".to_string()));
         assert!(matches!(&items[1], Value::Regexp(_)));
     }
 
     #[test]
     fn an_invalid_pattern_raises() {
-        let error = parse("Reek/UncommunicativeVariableName:\n  Accept: [\"/^[a-$/\"]\n").unwrap_err();
-        assert!(matches!(error, Error::Exception { ref class, .. } if class == "RegexpError"), "{error:?}");
+        let error =
+            parse("Reek/UncommunicativeVariableName:\n  Accept: [\"/^[a-$/\"]\n").unwrap_err();
+        assert!(
+            matches!(error, Error::Exception { ref class, .. } if class == "RegexpError"),
+            "{error:?}"
+        );
     }
 
     #[test]
     fn every_detector_option_key_is_the_detector_names_pascal_cased() {
         for detector in DETECTORS.iter() {
-            let names: Vec<String> =
-                detector.configuration_keys().into_iter().filter(|key| !matches!(key.as_str(), "enabled" | "exclude" | "overrides")).map(|key| pascal_case(&key)).collect();
-            assert_eq!(engine_option_names_inner(&format!("Reek/{}", detector.smell_type)), names);
+            let names: Vec<String> = detector
+                .configuration_keys()
+                .into_iter()
+                .filter(|key| !matches!(key.as_str(), "enabled" | "exclude" | "overrides"))
+                .map(|key| pascal_case(&key))
+                .collect();
+            assert_eq!(
+                engine_option_names_inner(&format!("Reek/{}", detector.smell_type)),
+                names
+            );
         }
     }
 
     fn engine_option_names_inner(name: &str) -> Vec<String> {
-        engine_options(name).into_iter().map(|(pascal, _)| pascal).collect()
+        engine_options(name)
+            .into_iter()
+            .map(|(pascal, _)| pascal)
+            .collect()
     }
 
     #[test]
@@ -749,6 +893,9 @@ mod tests {
             message(parse("Flog/VeryHighComplexity:\n  Score: 10\n")),
             "Flog/VeryHighComplexity: Score in ./.rubycritic.yml must not be below Flog/HighComplexity: Score (10 < 25)"
         );
-        assert!(parse("Flog/HighComplexity:\n  Score: 70\nFlog/VeryHighComplexity:\n  Score: 70\n").is_ok());
+        assert!(parse(
+            "Flog/HighComplexity:\n  Score: 70\nFlog/VeryHighComplexity:\n  Score: 70\n"
+        )
+        .is_ok());
     }
 }

@@ -39,23 +39,33 @@ impl<'a> DisabledSmells<'a> {
     /// disables its name here, or the comments disable it on every one of
     /// its lines in this file.
     pub fn smell_disabled(&self, smell: &Smell) -> bool {
-        self.smell_settings.smell_disabled(smell.analyser, &smell.smell_type, &self.path_from_root)
+        self.smell_settings
+            .smell_disabled(smell.analyser, &smell.smell_type, &self.path_from_root)
             || self.disable_comments.smell_disabled(smell, self.path)
     }
 }
 
 /// Drops from `analysed_module` the smells turned off in its file, whose
 /// text is `source`.
-pub fn drop_disabled_smells(analysed_module: &mut AnalysedModule, source: &[u8], smell_settings: &SmellSettings) -> Result<()> {
+pub fn drop_disabled_smells(
+    analysed_module: &mut AnalysedModule,
+    source: &[u8],
+    smell_settings: &SmellSettings,
+) -> Result<()> {
     let path = analysed_module.pathname.clone();
     let disabled_smells = DisabledSmells::new(smell_settings, &path, source)?;
-    analysed_module.smells.retain(|smell| !disabled_smells.smell_disabled(smell));
+    analysed_module
+        .smells
+        .retain(|smell| !disabled_smells.smell_disabled(smell));
     Ok(())
 }
 
 /// Drops from `analysed_module` the smells turned off in its file, reading
 /// the file from disk.
-pub fn drop_disabled_smells_in_file(analysed_module: &mut AnalysedModule, smell_settings: &SmellSettings) -> Result<()> {
+pub fn drop_disabled_smells_in_file(
+    analysed_module: &mut AnalysedModule,
+    smell_settings: &SmellSettings,
+) -> Result<()> {
     let source = std::fs::read(&analysed_module.pathname)
         .map_err(|error| Error::io(&error, "rb_sysopen", &analysed_module.pathname))?;
     drop_disabled_smells(analysed_module, &source, smell_settings)
@@ -101,7 +111,10 @@ mod tests {
         Smell {
             context: "A#b".to_string(),
             cost: 0,
-            locations: locations.iter().map(|&(path, line)| Location::new(path, line)).collect(),
+            locations: locations
+                .iter()
+                .map(|&(path, line)| Location::new(path, line))
+                .collect(),
             message: String::new(),
             score: None,
             status: SmellStatus::New,
@@ -111,7 +124,11 @@ mod tests {
     }
 
     fn smell_types(analysed_module: &AnalysedModule) -> Vec<&str> {
-        analysed_module.smells.iter().map(|smell| smell.smell_type.as_str()).collect()
+        analysed_module
+            .smells
+            .iter()
+            .map(|smell| smell.smell_type.as_str())
+            .collect()
     }
 
     #[test]
@@ -124,13 +141,25 @@ mod tests {
             smell(Analyser::Reek, "TooManyStatements", &[("lib/a.rb", 3)]),
         ];
         let source = b"def a\nend # rubycritic:disable Reek/FeatureEnvy\nb\n";
-        drop_disabled_smells(&mut analysed_module, source, &settings("Flog:\n  Enabled: false\n")).unwrap();
-        assert_eq!(smell_types(&analysed_module), ["UtilityFunction", "TooManyStatements"]);
+        drop_disabled_smells(
+            &mut analysed_module,
+            source,
+            &settings("Flog:\n  Enabled: false\n"),
+        )
+        .unwrap();
+        assert_eq!(
+            smell_types(&analysed_module),
+            ["UtilityFunction", "TooManyStatements"]
+        );
     }
 
     #[test]
     fn a_flay_smell_is_dropped_only_from_the_file_that_disables_it() {
-        let duplicate_code = smell(Analyser::Flay, "DuplicateCode", &[("lib/a.rb", 1), ("lib/b.rb", 1)]);
+        let duplicate_code = smell(
+            Analyser::Flay,
+            "DuplicateCode",
+            &[("lib/a.rb", 1), ("lib/b.rb", 1)],
+        );
         let mut a = AnalysedModule::new("lib/a.rb");
         a.smells = vec![duplicate_code.clone()];
         let mut b = AnalysedModule::new("lib/b.rb");
@@ -145,7 +174,11 @@ mod tests {
     #[test]
     fn an_unknown_name_in_a_comment_raises() {
         let mut analysed_module = AnalysedModule::new("lib/a.rb");
-        let result = drop_disabled_smells(&mut analysed_module, b"# rubycritic:disable Flg\n", &settings(""));
+        let result = drop_disabled_smells(
+            &mut analysed_module,
+            b"# rubycritic:disable Flg\n",
+            &settings(""),
+        );
         assert!(matches!(result, Err(Error::Exception { class, .. }) if class == "ArgumentError"));
     }
 

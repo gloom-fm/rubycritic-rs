@@ -34,15 +34,21 @@ pub struct FileOptions {
 
 /// `File.new.parse` then `to_h`: an absent file gives no options.
 pub fn parse(filename: &Path) -> Result<FileOptions> {
-    let options = if filename.is_file() { load_file(filename)? } else { Value::Hash(IndexMap::new()) };
+    let options = if filename.is_file() {
+        load_file(filename)?
+    } else {
+        Value::Hash(IndexMap::new())
+    };
     to_h(&options)
 }
 
 /// `YAML.load_file(filename)`. An empty file loads as `false`.
 fn load_file(filename: &Path) -> Result<Value> {
     let display = filename.to_string_lossy();
-    let bytes = std::fs::read(filename).map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
-    let text = String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes)).into_owned();
+    let bytes =
+        std::fs::read(filename).map_err(|error| Error::io(&error, "rb_sysopen", &display))?;
+    let text =
+        String::from_utf8_lossy(bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes)).into_owned();
     match yaml::load_with_key_text(&text, false) {
         Ok(Some(value)) => Ok(value),
         Ok(None) => Ok(Value::Bool(false)),
@@ -72,7 +78,11 @@ fn to_h(options: &Value) -> Result<FileOptions> {
     } else {
         None
     };
-    let feature_branch = if base_branch.is_truthy() { Some(git::current_branch()?) } else { None };
+    let feature_branch = if base_branch.is_truthy() {
+        Some(git::current_branch()?)
+    } else {
+        None
+    };
     Ok(FileOptions {
         mode,
         root: fetch(options, "path"),
@@ -94,7 +104,10 @@ fn to_h(options: &Value) -> Result<FileOptions> {
 fn top_level_hash(options: &Value) -> Result<&IndexMap<String, Value>> {
     match options {
         Value::Hash(hash) => Ok(hash),
-        Value::Array(_) => Err(Error::exception("TypeError", "no implicit conversion of String into Integer")),
+        Value::Array(_) => Err(Error::exception(
+            "TypeError",
+            "no implicit conversion of String into Integer",
+        )),
         other => Err(Error::exception(
             "NoMethodError",
             format!("undefined method 'dig' for {}", ruby_receiver(other)),
@@ -119,10 +132,14 @@ fn dig(options: &IndexMap<String, Value>, outer: &str, inner: &str) -> Result<Va
     match options.get(outer) {
         None | Some(Value::Nil) => Ok(Value::Nil),
         Some(Value::Hash(hash)) => Ok(hash.get(inner).cloned().unwrap_or(Value::Nil)),
-        Some(Value::Array(_)) => Err(Error::exception("TypeError", "no implicit conversion of String into Integer")),
-        Some(other) => {
-            Err(Error::exception("TypeError", format!("{} does not have #dig method", other.class_name())))
-        }
+        Some(Value::Array(_)) => Err(Error::exception(
+            "TypeError",
+            "no implicit conversion of String into Integer",
+        )),
+        Some(other) => Err(Error::exception(
+            "TypeError",
+            format!("{} does not have #dig method", other.class_name()),
+        )),
     }
 }
 
@@ -138,7 +155,9 @@ fn formats(value: &Value) -> Vec<Format> {
     names
         .into_iter()
         .filter_map(|name| match name {
-            Value::Str(name) if super::super::configuration::FORMAT_NAMES.contains(&name.as_str()) => {
+            Value::Str(name)
+                if super::super::configuration::FORMAT_NAMES.contains(&name.as_str()) =>
+            {
                 Some(Format::from_name(name))
             }
             _ => None,
@@ -162,7 +181,11 @@ mod tests {
     use super::*;
 
     fn to_h_of(text: &str) -> Result<FileOptions> {
-        to_h(&yaml::load_with_key_text(text, false).unwrap().unwrap_or(Value::Bool(false)))
+        to_h(
+            &yaml::load_with_key_text(text, false)
+                .unwrap()
+                .unwrap_or(Value::Bool(false)),
+        )
     }
 
     #[test]
@@ -180,13 +203,24 @@ mod tests {
     #[test]
     fn reads_smell_settings_beside_the_other_options() {
         let options = to_h_of("paths: [lib]\nFlog:\n  Enabled: false\n").unwrap();
-        assert_eq!(options.paths, Value::Array(vec![Value::Str("lib".to_string())]));
-        assert!(options.smell_settings.smell_disabled(crate::core::Analyser::Flog, "HighComplexity", "lib/a.rb"));
-        assert!(matches!(to_h_of("Flog/Nope:\n  Enabled: false\n"), Err(Error::Exception { class, .. }) if class == "ArgumentError"));
+        assert_eq!(
+            options.paths,
+            Value::Array(vec![Value::Str("lib".to_string())])
+        );
+        assert!(options.smell_settings.smell_disabled(
+            crate::core::Analyser::Flog,
+            "HighComplexity",
+            "lib/a.rb"
+        ));
+        assert!(
+            matches!(to_h_of("Flog/Nope:\n  Enabled: false\n"), Err(Error::Exception { class, .. }) if class == "ArgumentError")
+        );
     }
 
     #[test]
     fn an_empty_file_raises() {
-        assert!(matches!(to_h_of(""), Err(Error::Exception { class, .. }) if class == "NoMethodError"));
+        assert!(
+            matches!(to_h_of(""), Err(Error::Exception { class, .. }) if class == "NoMethodError")
+        );
     }
 }

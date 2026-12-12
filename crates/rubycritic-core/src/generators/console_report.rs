@@ -6,8 +6,10 @@ use crate::core::{AnalysedModule, AnalysedModulesCollection, Rating};
 /// `ConsoleReport.new(analysed_modules).generate_report`.
 pub fn generate_report(analysed_modules: &AnalysedModulesCollection) {
     let rainbow_enabled = rainbow_enabled();
-    let reports: Vec<String> =
-        sorted_modules(analysed_modules).into_iter().map(|module| render(module, rainbow_enabled)).collect();
+    let reports: Vec<String> = sorted_modules(analysed_modules)
+        .into_iter()
+        .map(|module| render(module, rainbow_enabled))
+        .collect();
     let text = reports.join("\n");
     // `puts` adds a newline unless the text ends with one.
     if text.ends_with('\n') {
@@ -80,7 +82,10 @@ mod tests {
         let smell = Smell {
             context: "You".to_string(),
             cost: 3,
-            locations: vec![Location::new("test/lib/rubycritic/generators/console_report_test.rb", 3)],
+            locations: vec![Location::new(
+                "test/lib/rubycritic/generators/console_report_test.rb",
+                3,
+            )],
             message: "Seriously, take a shower or something".to_string(),
             score: None,
             status: SmellStatus::New,
@@ -122,7 +127,10 @@ mod tests {
         let analysed_module = analysed_module();
         let output = render(&analysed_module, false);
         assert_eq!(analysed_module.rating(), Rating::from_cost(3.0));
-        assert!(output_contains(&output, &["Rating", analysed_module.rating().letter()]));
+        assert!(output_contains(
+            &output,
+            &["Rating", analysed_module.rating().letter()]
+        ));
         assert!(output_contains(&output, &["Churn", "10"]));
         assert!(output_contains(&output, &["Complexity", "0"]));
         assert!(output_contains(&output, &["Duplication", "20"]));
@@ -134,9 +142,15 @@ mod tests {
         let analysed_module = analysed_module();
         let output = render(&analysed_module, false);
         for smell in &analysed_module.smells {
-            assert!(output_contains(&output, &[&smell.to_s()]), "expected smell type and context to be reported");
+            assert!(
+                output_contains(&output, &[&smell.to_s()]),
+                "expected smell type and context to be reported"
+            );
             for location in &smell.locations {
-                assert!(output_contains(&output, &[&location.to_s()]), "expected all smell locations to be reported");
+                assert!(
+                    output_contains(&output, &[&location.to_s()]),
+                    "expected all smell locations to be reported"
+                );
             }
         }
     }

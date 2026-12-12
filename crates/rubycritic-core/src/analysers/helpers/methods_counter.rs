@@ -34,7 +34,10 @@ pub fn count(path: &str, ruby_version: &str) -> Result<i64> {
 /// (`3.3.0-preview1`) sorts before its release, so its suffix cannot
 /// change the answer. `latest` is newer than any.
 fn uses_parser_gem(ruby_version: &str) -> bool {
-    let mut numbers: Vec<u64> = ruby_version.split(['.', '-']).map_while(|segment| segment.parse().ok()).collect();
+    let mut numbers: Vec<u64> = ruby_version
+        .split(['.', '-'])
+        .map_while(|segment| segment.parse().ok())
+        .collect();
     if numbers.is_empty() {
         return false;
     }
@@ -52,14 +55,18 @@ fn count_with_parser_gem(content: &[u8]) -> std::result::Result<i64, SourceError
         Err(SourceError::Syntax(_)) => return Ok(0),
         Err(error) => return Err(error),
     };
-    Ok(tree.root.map_or(0, |root| count_nodes_of_type(&tree, root, &["def", "defs"])))
+    Ok(tree
+        .root
+        .map_or(0, |root| count_nodes_of_type(&tree, root, &["def", "defs"])))
 }
 
 /// `count_nodes_of_type(*types)`: the nodes of those types among all the
 /// descendants of `node`.
 fn count_nodes_of_type(tree: &Tree, node: NodeId, types: &[&str]) -> i64 {
     tree.child_nodes(node)
-        .map(|child| i64::from(types.contains(&tree.ty(child))) + count_nodes_of_type(tree, child, types))
+        .map(|child| {
+            i64::from(types.contains(&tree.ty(child))) + count_nodes_of_type(tree, child, types)
+        })
         .sum()
 }
 
@@ -71,7 +78,10 @@ fn count_nodes_of_type(tree: &Tree, node: NodeId, types: &[&str]) -> i64 {
 /// The translated tree has a `def` or `defs` node for each `DefNode`. Its
 /// root is the program's only statement when there is one, so a file that
 /// is a single method definition does not count that one.
-fn count_with_prism_translation(content: &[u8], ruby_version: &str) -> std::result::Result<i64, SourceError> {
+fn count_with_prism_translation(
+    content: &[u8],
+    ruby_version: &str,
+) -> std::result::Result<i64, SourceError> {
     let DecodedSource { bytes, binary, .. } = decode(content)?;
     let mut options = ruby_prism::Options::default()
         .filepath(ORIGIN)
@@ -89,8 +99,15 @@ fn count_with_prism_translation(content: &[u8], ruby_version: &str) -> std::resu
     let program = parse_result.node();
     let mut counter = DefCounter(0);
     counter.visit(&program);
-    let statements = program.as_program_node().expect("Prism's root is a ProgramNode").statements().body();
-    let root_is_a_def = statements.iter().count() == 1 && statements.iter().all(|statement| statement.as_def_node().is_some());
+    let statements = program
+        .as_program_node()
+        .expect("Prism's root is a ProgramNode")
+        .statements()
+        .body();
+    let root_is_a_def = statements.iter().count() == 1
+        && statements
+            .iter()
+            .all(|statement| statement.as_def_node().is_some());
     Ok(counter.0 - i64::from(root_is_a_def))
 }
 
@@ -106,7 +123,9 @@ impl<'pr> Visit<'pr> for DefCounter {
 /// The errors decoding raises, which `RubyCritic::Parser` does not rescue.
 fn source_error(error: SourceError, path: &str) -> Error {
     match error {
-        SourceError::Encoding => Error::exception("EncodingError", format!("invalid byte sequence in {path}")),
+        SourceError::Encoding => {
+            Error::exception("EncodingError", format!("invalid byte sequence in {path}"))
+        }
         SourceError::Incomprehensible(message) | SourceError::UnsupportedEncoding(message) => {
             Error::exception("Parser::UnknownEncodingInMagicComment", message)
         }
@@ -119,7 +138,10 @@ mod tests {
     use super::*;
 
     fn count_source(name: &str, source: &str, ruby_version: &str) -> i64 {
-        let path = std::env::temp_dir().join(format!("rubycritic-methods-{name}-{ruby_version}-{}.rb", std::process::id()));
+        let path = std::env::temp_dir().join(format!(
+            "rubycritic-methods-{name}-{ruby_version}-{}.rb",
+            std::process::id()
+        ));
         std::fs::write(&path, source).unwrap();
         let counted = count(&path.to_string_lossy(), ruby_version).unwrap();
         std::fs::remove_file(path).unwrap();
@@ -129,10 +151,26 @@ mod tests {
     #[test]
     fn counts_defs_below_the_root() {
         for ruby_version in ["3.3.0", "3.3.14", "3.4.1", "4.0.0", "latest"] {
-            assert_eq!(count_source("class", "class A\n  def a; end\n  def self.b; end\nend\n", ruby_version), 2);
-            assert_eq!(count_source("single", "def a\n  def b; end\nend\n", ruby_version), 1);
-            assert_eq!(count_source("two", "def a; end\ndef b; end\n", ruby_version), 2);
-            assert_eq!(count_source("private", "private def a; end\n", ruby_version), 1);
+            assert_eq!(
+                count_source(
+                    "class",
+                    "class A\n  def a; end\n  def self.b; end\nend\n",
+                    ruby_version
+                ),
+                2
+            );
+            assert_eq!(
+                count_source("single", "def a\n  def b; end\nend\n", ruby_version),
+                1
+            );
+            assert_eq!(
+                count_source("two", "def a; end\ndef b; end\n", ruby_version),
+                2
+            );
+            assert_eq!(
+                count_source("private", "private def a; end\n", ruby_version),
+                1
+            );
             assert_eq!(count_source("empty", "", ruby_version), 0);
             assert_eq!(count_source("broken", "def a(\n", ruby_version), 0);
         }

@@ -16,7 +16,10 @@ static CURRENT_DIRECTORY: Mutex<()> = Mutex::new(());
 
 /// The `rubycritic-rs` directory, where the Ruby tests run.
 pub fn project_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().expect("rubycritic-rs exists")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("rubycritic-rs exists")
 }
 
 /// `Dir.chdir(path)` for the life of the guard, which restores the previous
@@ -28,10 +31,15 @@ pub struct ChangedDirectory {
 
 impl ChangedDirectory {
     pub fn to(path: impl AsRef<Path>) -> Self {
-        let lock = CURRENT_DIRECTORY.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let lock = CURRENT_DIRECTORY
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let previous = std::env::current_dir().expect("current directory");
         std::env::set_current_dir(path.as_ref()).expect("changed directory");
-        ChangedDirectory { previous, _lock: lock }
+        ChangedDirectory {
+            previous,
+            _lock: lock,
+        }
     }
 }
 
@@ -49,10 +57,16 @@ pub struct TempDir {
 impl TempDir {
     pub fn new() -> Self {
         static COUNT: AtomicUsize = AtomicUsize::new(0);
-        let name = format!("rubycritic-test-{}-{}", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed));
+        let name = format!(
+            "rubycritic-test-{}-{}",
+            std::process::id(),
+            COUNT.fetch_add(1, Ordering::Relaxed)
+        );
         let path = std::env::temp_dir().join(name);
         std::fs::create_dir_all(&path).expect("created temporary directory");
-        TempDir { path: path.canonicalize().expect("temporary directory exists") }
+        TempDir {
+            path: path.canonicalize().expect("temporary directory exists"),
+        }
     }
 
     pub fn path(&self) -> &Path {
@@ -90,14 +104,21 @@ pub fn git(directory: &Path, args: &[&str]) -> String {
         .env("GIT_COMMITTER_DATE", "2024-01-01T00:00:00Z")
         .output()
         .expect("git runs");
-    assert!(output.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&output.stderr));
+    assert!(
+        output.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
     String::from_utf8(output.stdout).expect("git prints UTF-8")
 }
 
 /// A temporary git repository on `branch`, with `files` committed.
 pub fn git_repository(branch: &str, files: &[(&str, &str)]) -> TempDir {
     let directory = TempDir::new();
-    git(directory.path(), &["init", "--quiet", "--initial-branch", branch]);
+    git(
+        directory.path(),
+        &["init", "--quiet", "--initial-branch", branch],
+    );
     commit(&directory, files, "Initial commit");
     directory
 }
@@ -108,16 +129,21 @@ pub fn commit(directory: &TempDir, files: &[(&str, &str)], message: &str) {
         directory.write(name, contents);
     }
     git(directory.path(), &["add", "--all"]);
-    git(directory.path(), &["commit", "--quiet", "--message", message]);
+    git(
+        directory.path(),
+        &["commit", "--quiet", "--message", message],
+    );
 }
 
 /// `Cli::Options.new(argv).parse.to_h` in the current directory.
 pub fn parse_options(argv: &[&str]) -> Options {
     let argv = argv.iter().map(|word| word.to_string()).collect();
-    options::parse(argv, false, Path::new(rubycritic_core::cli::file::FILENAME)).expect("options parse")
+    options::parse(argv, false, Path::new(rubycritic_core::cli::file::FILENAME))
+        .expect("options parse")
 }
 
 /// `Cli::Options.new([]).parse.to_h` without reading `.rubycritic.yml`.
 pub fn default_options() -> Options {
-    options::parse(Vec::new(), false, Path::new("/nonexistent/.rubycritic.yml")).expect("options parse")
+    options::parse(Vec::new(), false, Path::new("/nonexistent/.rubycritic.yml"))
+        .expect("options parse")
 }

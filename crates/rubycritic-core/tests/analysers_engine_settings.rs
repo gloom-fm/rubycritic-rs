@@ -13,7 +13,7 @@ use rubycritic_core::analysers::flog_smells::FlogSmells;
 use rubycritic_core::analysers::reek_smells::ReekSmells;
 use rubycritic_core::cli::options;
 use rubycritic_core::configuration::Configuration;
-use rubycritic_core::core::{Analyser, AnalysedModule, AnalysedModulesCollection, Smell};
+use rubycritic_core::core::{AnalysedModule, AnalysedModulesCollection, Analyser, Smell};
 use rubycritic_core::disabled_smells;
 
 /// The settings as the text of a `.rubycritic.yml` in a temporary file.
@@ -21,7 +21,15 @@ fn configuration_from(smell_keys: &str) -> Result<Configuration, rubycritic_core
     let directory = TempDir::new("engine-settings");
     let filename = directory.path.join(".rubycritic.yml");
     // An empty file would be `false`, which has no `dig`.
-    std::fs::write(&filename, if smell_keys.is_empty() { "no_browser: true\n".to_string() } else { smell_keys.to_string() }).unwrap();
+    std::fs::write(
+        &filename,
+        if smell_keys.is_empty() {
+            "no_browser: true\n".to_string()
+        } else {
+            smell_keys.to_string()
+        },
+    )
+    .unwrap();
     let parsed = options::parse(Vec::new(), false, &filename)?;
     Configuration::set(&parsed, &project_path())
 }
@@ -35,9 +43,13 @@ fn flog_smells(smell_keys: &str) -> Vec<Smell> {
     let _lock = lock_process_state();
     let _working_directory = WorkingDirectory::change_to(&project_path());
     let configuration = configuration_with(smell_keys);
-    let mut analysed_modules =
-        AnalysedModulesCollection { modules: vec![AnalysedModule::new("test/samples/flog/smelly.rb")] };
-    FlogSmells::new(&configuration).unwrap().run(&mut analysed_modules).unwrap();
+    let mut analysed_modules = AnalysedModulesCollection {
+        modules: vec![AnalysedModule::new("test/samples/flog/smelly.rb")],
+    };
+    FlogSmells::new(&configuration)
+        .unwrap()
+        .run(&mut analysed_modules)
+        .unwrap();
     analysed_modules.modules.remove(0).smells
 }
 
@@ -52,7 +64,9 @@ fn flay_smells(smell_keys: &str) -> Vec<Smell> {
             AnalysedModule::new("test/samples/flay/smelly2.rb"),
         ],
     };
-    FlaySmells::new(&analysed_modules, &configuration).unwrap().run(&mut analysed_modules);
+    FlaySmells::new(&analysed_modules, &configuration)
+        .unwrap()
+        .run(&mut analysed_modules);
     analysed_modules
         .modules
         .into_iter()
@@ -74,25 +88,36 @@ fn reek_smells(smell_keys: &str) -> Result<Vec<Smell>, rubycritic_core::error::E
     .unwrap();
     let _working_directory = WorkingDirectory::change_to(&directory.path);
     let configuration = configuration_from(smell_keys)?;
-    let mut analysed_modules = AnalysedModulesCollection { modules: vec![AnalysedModule::new("lib/long.rb")] };
+    let mut analysed_modules = AnalysedModulesCollection {
+        modules: vec![AnalysedModule::new("lib/long.rb")],
+    };
     ReekSmells::new(&analysed_modules, &configuration)?.run(&mut analysed_modules)?;
     // `analysers::run` drops the smells `.rubycritic.yml` turns off after
     // the analysers, which the analyser under test does not do.
     for analysed_module in analysed_modules.iter_mut() {
-        disabled_smells::drop_disabled_smells_in_file(analysed_module, &configuration.smell_settings)?;
+        disabled_smells::drop_disabled_smells_in_file(
+            analysed_module,
+            &configuration.smell_settings,
+        )?;
     }
     Ok(analysed_modules.modules.remove(0).smells)
 }
 
 fn smells_of_type<'a>(smells: &'a [Smell], smell_type: &str) -> Vec<&'a Smell> {
-    smells.iter().filter(|smell| smell.smell_type == smell_type).collect()
+    smells
+        .iter()
+        .filter(|smell| smell.smell_type == smell_type)
+        .collect()
 }
-
 
 #[test]
 fn a_higher_flog_score_stops_the_smell() {
     assert_eq!(smells_of_type(&flog_smells(""), "HighComplexity").len(), 1);
-    assert!(smells_of_type(&flog_smells("Flog/HighComplexity:\n  Score: 30\n"), "HighComplexity").is_empty());
+    assert!(smells_of_type(
+        &flog_smells("Flog/HighComplexity:\n  Score: 30\n"),
+        "HighComplexity"
+    )
+    .is_empty());
 }
 
 #[test]
@@ -105,13 +130,19 @@ fn a_flog_score_reclassifies_high_as_very_high() {
 
 #[test]
 fn a_flog_mass_leaves_nothing_behind() {
-    assert!(!flay_smells("").is_empty(), "the sample files duplicate below mass 16");
+    assert!(
+        !flay_smells("").is_empty(),
+        "the sample files duplicate below mass 16"
+    );
     assert!(flay_smells("Flay:\n  Mass: 1000\n").is_empty());
 }
 
 #[test]
 fn a_flay_mass_at_the_duplication_keeps_it() {
-    assert_eq!(flay_smells("Flay:\n  Mass: 16\n").len(), flay_smells("").len());
+    assert_eq!(
+        flay_smells("Flay:\n  Mass: 16\n").len(),
+        flay_smells("").len()
+    );
 }
 
 #[test]
@@ -132,18 +163,27 @@ fn the_default_reek_max_statements_fires() {
 #[test]
 fn a_reek_setting_of_the_wrong_type_stops_the_run() {
     let error = reek_smells("Reek/TooManyStatements:\n  MaxStatements: 'high'\n").unwrap_err();
-    assert!(matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError"));
+    assert!(
+        matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError")
+    );
     assert!(format!("{error:?}").contains("must be a whole number"));
 }
 
 #[test]
 fn an_excluded_file_stays_excluded_with_settings() {
-    let smells = reek_smells("Reek:\n  Enabled: false\nReek/TooManyStatements:\n  MaxStatements: 3\n").unwrap();
-    assert!(smells.iter().all(|smell| smell.analyser != Analyser::Reek), "all Reek smells are off: {smells:?}");
+    let smells =
+        reek_smells("Reek:\n  Enabled: false\nReek/TooManyStatements:\n  MaxStatements: 3\n")
+            .unwrap();
+    assert!(
+        smells.iter().all(|smell| smell.analyser != Analyser::Reek),
+        "all Reek smells are off: {smells:?}"
+    );
 }
 
 #[test]
 fn an_ignored_reek_setting_is_rejected() {
     let error = reek_smells("Reek/TooManyStatements:\n  maxStatements: 3\n").unwrap_err();
-    assert!(matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError"));
+    assert!(
+        matches!(error, rubycritic_core::error::Error::Exception { ref class, .. } if class == "ArgumentError")
+    );
 }

@@ -74,7 +74,10 @@ pub struct List<T> {
 
 impl<T: Copy> Default for List<T> {
     fn default() -> Self {
-        List { short: Vec::new(), long: Vec::new() }
+        List {
+            short: Vec::new(),
+            long: Vec::new(),
+        }
     }
 }
 
@@ -157,7 +160,11 @@ impl ParseErrorKind {
 
 impl ParseError {
     fn new(kind: ParseErrorKind, args: Vec<String>) -> Self {
-        ParseError { kind, args, additional: String::new() }
+        ParseError {
+            kind,
+            args,
+            additional: String::new(),
+        }
     }
 
     /// `set_option(opt, eq)`: replaces the first argument with the option
@@ -173,7 +180,12 @@ impl ParseError {
 
     /// `message`: `"#{reason}: #{args.join(' ')}#{additional}"`.
     pub fn message(&self) -> String {
-        format!("{}: {}{}", self.kind.reason(), self.args.join(" "), self.additional)
+        format!(
+            "{}: {}{}",
+            self.kind.reason(),
+            self.args.join(" "),
+            self.additional
+        )
     }
 
     /// Only `OptionParser::InvalidOption` is rescued by
@@ -181,7 +193,10 @@ impl ParseError {
     pub fn into_error(self) -> Error {
         match self.kind {
             ParseErrorKind::InvalidOption => Error::InvalidOption(self.message()),
-            kind => Error::Exception { class: kind.class_name().to_string(), message: self.message() },
+            kind => Error::Exception {
+                class: kind.class_name().to_string(),
+                message: self.message(),
+            },
         }
     }
 }
@@ -226,9 +241,11 @@ impl<T: Copy> OptionParser<T> {
         let mut non_options = Vec::new();
         while let Some(arg) = argv.pop() {
             let target_and_value = if let Some(body) = arg.strip_prefix("--") {
-                self.parse_long(&arg, body, &mut argv).map_err(ParseError::into_error)?
+                self.parse_long(&arg, body, &mut argv)
+                    .map_err(ParseError::into_error)?
             } else if arg.starts_with('-') && arg.chars().count() > 1 {
-                self.parse_short(&arg, &mut argv).map_err(ParseError::into_error)?
+                self.parse_short(&arg, &mut argv)
+                    .map_err(ParseError::into_error)?
             } else {
                 match mode {
                     Mode::Permute => {
@@ -263,15 +280,25 @@ impl<T: Copy> OptionParser<T> {
             Some((name, rest)) => (name.replace('_', "-"), Some(rest)),
             None => (body.replace('_', "-"), None),
         };
-        let target = self.complete(NameKind::Long, &name, true).map_err(|error| error.set_option(arg, true))?;
-        let parsed = parse_switch(&target, rest, argv, true).map_err(|error| error.set_option(arg, rest.is_some()))?;
+        let target = self
+            .complete(NameKind::Long, &name, true)
+            .map_err(|error| error.set_option(arg, true))?;
+        let parsed = parse_switch(&target, rest, argv, true)
+            .map_err(|error| error.set_option(arg, rest.is_some()))?;
         Ok((target, parsed.value))
     }
 
     /// The `when /\A-(.)((=).*|.+)?/m` branch.
-    fn parse_short(&self, arg: &str, argv: &mut Vec<String>) -> Result<(Target<T>, Option<String>), ParseError> {
+    fn parse_short(
+        &self,
+        arg: &str,
+        argv: &mut Vec<String>,
+    ) -> Result<(Target<T>, Option<String>), ParseError> {
         let mut chars = arg[1..].chars();
-        let name = chars.next().expect("a short option has a character after the dash").to_string();
+        let name = chars
+            .next()
+            .expect("a short option has a character after the dash")
+            .to_string();
         let rest = Some(chars.as_str()).filter(|rest| !rest.is_empty());
         let mut eq = rest.is_some_and(|rest| rest.starts_with('='));
 
@@ -281,13 +308,16 @@ impl<T: Copy> OptionParser<T> {
             // short names finds nothing the exact search did not; OptionParser
             // then completes it among the long names.
             None => {
-                let target = self.complete(NameKind::Long, &name, false).map_err(|error| error.set_option(arg, true))?;
+                let target = self
+                    .complete(NameKind::Long, &name, false)
+                    .map_err(|error| error.set_option(arg, true))?;
                 eq = eq || rest.is_none();
                 target
             }
         };
         let long_arg = arg.chars().count() > 2;
-        let parsed = parse_switch(&target, rest, argv, eq).map_err(|error| error.set_option(arg, long_arg))?;
+        let parsed = parse_switch(&target, rest, argv, eq)
+            .map_err(|error| error.set_option(arg, long_arg))?;
         if let Some(left) = parsed.left_over {
             match rest {
                 None => argv.push(left),
@@ -304,14 +334,22 @@ impl<T: Copy> OptionParser<T> {
 
     /// `search(id, key)`: the exact name, in the first list that has it.
     fn search(&self, kind: NameKind, name: &str) -> Option<Target<T>> {
-        self.lists
-            .iter()
-            .find_map(|list| list.names(kind).iter().find(|(key, _)| key == name).map(|(_, target)| *target))
+        self.lists.iter().find_map(|list| {
+            list.names(kind)
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, target)| *target)
+        })
     }
 
     /// `complete(typ, opt, icase)`: the exact name, or else the only name
     /// the abbreviation completes to in the first list with any.
-    fn complete(&self, kind: NameKind, name: &str, ignore_case: bool) -> Result<Target<T>, ParseError> {
+    fn complete(
+        &self,
+        kind: NameKind,
+        name: &str,
+        ignore_case: bool,
+    ) -> Result<Target<T>, ParseError> {
         if let Some(target) = self.search(kind, name) {
             return Ok(target);
         }
@@ -319,7 +357,9 @@ impl<T: Copy> OptionParser<T> {
             match complete_in(list.names(kind), name, ignore_case) {
                 Completion::Found(target) => return Ok(target),
                 Completion::None => continue,
-                Completion::Ambiguous => return Err(self.with_suggestions(ParseErrorKind::AmbiguousOption, name)),
+                Completion::Ambiguous => {
+                    return Err(self.with_suggestions(ParseErrorKind::AmbiguousOption, name))
+                }
             }
         }
         Err(self.with_suggestions(ParseErrorKind::InvalidOption, name))
@@ -336,11 +376,17 @@ impl<T: Copy> OptionParser<T> {
         // `all_candidates & corrections`: dictionary order, without repeats.
         let mut suggestions: Vec<String> = Vec::new();
         for word in &dictionary {
-            if corrections.iter().any(|correction| correction == word) && !suggestions.iter().any(|seen| seen == word) {
+            if corrections.iter().any(|correction| correction == word)
+                && !suggestions.iter().any(|seen| seen == word)
+            {
                 suggestions.push((*word).to_string());
             }
         }
-        ParseError { kind, args: vec![name.to_string()], additional: did_you_mean::message_for(&suggestions) }
+        ParseError {
+            kind,
+            args: vec![name.to_string()],
+            additional: did_you_mean::message_for(&suggestions),
+        }
     }
 }
 
@@ -361,18 +407,27 @@ fn parse_switch<T: Copy>(
 ) -> Result<ParsedSwitch, ParseError> {
     match target.style() {
         ArgumentStyle::NoArgument => match arg {
-            Some(arg) if raise_on_mismatch => {
-                Err(ParseError::new(ParseErrorKind::NeedlessArgument, vec![arg.to_string()]))
-            }
-            arg => Ok(ParsedSwitch { left_over: arg.map(str::to_string), value: None }),
+            Some(arg) if raise_on_mismatch => Err(ParseError::new(
+                ParseErrorKind::NeedlessArgument,
+                vec![arg.to_string()],
+            )),
+            arg => Ok(ParsedSwitch {
+                left_over: arg.map(str::to_string),
+                value: None,
+            }),
         },
         ArgumentStyle::RequiredArgument => {
             let text = match arg {
                 Some(arg) => arg.to_string(),
-                None => argv.pop().ok_or_else(|| ParseError::new(ParseErrorKind::MissingArgument, Vec::new()))?,
+                None => argv
+                    .pop()
+                    .ok_or_else(|| ParseError::new(ParseErrorKind::MissingArgument, Vec::new()))?,
             };
             match match_argument(target.pattern(), &text)? {
-                Some(value) => Ok(ParsedSwitch { left_over: None, value: Some(value) }),
+                Some(value) => Ok(ParsedSwitch {
+                    left_over: None,
+                    value: Some(value),
+                }),
                 None => Err(ParseError::new(ParseErrorKind::InvalidArgument, vec![text])),
             }
         }
@@ -381,7 +436,12 @@ fn parse_switch<T: Copy>(
                 Some(arg) => arg.to_string(),
                 None => match argv.last() {
                     Some(next) if !starts_like_an_option(next) => next.clone(),
-                    _ => return Ok(ParsedSwitch { left_over: None, value: None }),
+                    _ => {
+                        return Ok(ParsedSwitch {
+                            left_over: None,
+                            value: None,
+                        })
+                    }
                 },
             };
             match match_argument(target.pattern(), &text)? {
@@ -389,18 +449,29 @@ fn parse_switch<T: Copy>(
                     if arg.is_none() {
                         argv.pop();
                     }
-                    Ok(ParsedSwitch { left_over: None, value: Some(value) })
+                    Ok(ParsedSwitch {
+                        left_over: None,
+                        value: Some(value),
+                    })
                 }
-                None if raise_on_mismatch => Err(ParseError::new(ParseErrorKind::InvalidArgument, vec![text])),
+                None if raise_on_mismatch => {
+                    Err(ParseError::new(ParseErrorKind::InvalidArgument, vec![text]))
+                }
                 // `parse_arg` returns the text and an empty match, so the
                 // word taken from `argv` goes back to it, and the block gets
                 // `nil`.
                 None => {
                     if arg.is_none() {
                         argv.pop();
-                        Ok(ParsedSwitch { left_over: Some(text), value: None })
+                        Ok(ParsedSwitch {
+                            left_over: Some(text),
+                            value: None,
+                        })
                     } else {
-                        Ok(ParsedSwitch { left_over: None, value: None })
+                        Ok(ParsedSwitch {
+                            left_over: None,
+                            value: None,
+                        })
                     }
                 }
             }
@@ -423,13 +494,19 @@ fn match_argument(pattern: ArgumentPattern, text: &str) -> Result<Option<String>
             if let Some(word) = words.iter().find(|word| **word == text) {
                 return Ok(Some((*word).to_string()));
             }
-            let entries: Vec<(String, &str)> = words.iter().map(|word| (word.to_string(), *word)).collect();
-            let matching: Vec<&(String, &str)> =
-                entries.iter().filter(|(word, _)| completion_matches(text, word, false)).collect();
+            let entries: Vec<(String, &str)> =
+                words.iter().map(|word| (word.to_string(), *word)).collect();
+            let matching: Vec<&(String, &str)> = entries
+                .iter()
+                .filter(|(word, _)| completion_matches(text, word, false))
+                .collect();
             match resolve(&matching) {
                 Completion::Found(index) => Ok(Some(matching[index].1.to_string())),
                 Completion::None => Ok(None),
-                Completion::Ambiguous => Err(ParseError::new(ParseErrorKind::AmbiguousArgument, vec![text.to_string()])),
+                Completion::Ambiguous => Err(ParseError::new(
+                    ParseErrorKind::AmbiguousArgument,
+                    vec![text.to_string()],
+                )),
             }
         }
     }
@@ -442,9 +519,15 @@ enum Completion<R> {
 }
 
 /// `Completion#complete` over one list's names.
-fn complete_in<T: Copy>(names: &[(String, Target<T>)], key: &str, ignore_case: bool) -> Completion<Target<T>> {
-    let matching: Vec<&(String, Target<T>)> =
-        names.iter().filter(|(name, _)| completion_matches(key, name, ignore_case)).collect();
+fn complete_in<T: Copy>(
+    names: &[(String, Target<T>)],
+    key: &str,
+    ignore_case: bool,
+) -> Completion<Target<T>> {
+    let matching: Vec<&(String, Target<T>)> = names
+        .iter()
+        .filter(|(name, _)| completion_matches(key, name, ignore_case))
+        .collect();
     match resolve(&matching) {
         Completion::Found(index) => Completion::Found(matching[index].1),
         Completion::None => Completion::None,
@@ -457,11 +540,18 @@ fn complete_in<T: Copy>(names: &[(String, Target<T>)], key: &str, ignore_case: b
 /// names never map to the same switch in RubyCritic's lists, so
 /// `Completion#complete`'s `next if sw == v` never applies.)
 fn resolve<V>(matching: &[&(String, V)]) -> Completion<usize> {
-    let Some((shortest, _)) = matching.iter().enumerate().min_by_key(|(_, (name, _))| name.len()) else {
+    let Some((shortest, _)) = matching
+        .iter()
+        .enumerate()
+        .min_by_key(|(_, (name, _))| name.len())
+    else {
         return Completion::None;
     };
     let shortest_name = &matching[shortest].0;
-    if matching.iter().all(|(name, _)| name.starts_with(shortest_name.as_str())) {
+    if matching
+        .iter()
+        .all(|(name, _)| name.starts_with(shortest_name.as_str()))
+    {
         Completion::Found(shortest)
     } else {
         Completion::Ambiguous
@@ -480,12 +570,17 @@ fn completion_matches(key: &str, name: &str, ignore_case: bool) -> bool {
         let Some(&name_char) = name.get(position) else {
             return false;
         };
-        let same = if ignore_case { name_char.eq_ignore_ascii_case(&c) } else { name_char == c };
+        let same = if ignore_case {
+            name_char.eq_ignore_ascii_case(&c)
+        } else {
+            name_char == c
+        };
         if !same {
             return false;
         }
         position += 1;
-        let ends_word_run = is_word_char(c) && !key_chars.peek().is_some_and(|next| is_word_char(*next));
+        let ends_word_run =
+            is_word_char(c) && !key_chars.peek().is_some_and(|next| is_word_char(*next));
         if ends_word_run {
             while name.get(position).is_some_and(|c| is_word_char(*c)) {
                 position += 1;
@@ -507,13 +602,21 @@ mod tests {
     #[test]
     fn completion_regexp_matches_abbreviations() {
         assert!(completion_matches("no-brow", "no-browser", true));
-        assert!(completion_matches("dedup-sym", "deduplicate-symlinks", true));
+        assert!(completion_matches(
+            "dedup-sym",
+            "deduplicate-symlinks",
+            true
+        ));
         assert!(completion_matches("m-d", "maximum-decrease", true));
         assert!(!completion_matches("m-d", "mode-ci", true));
         assert!(completion_matches("PATH", "path", true));
         assert!(!completion_matches("PATH", "path", false));
         assert!(completion_matches("", "path", true));
-        assert!(completion_matches("*-completion-b", "*-completion-bash", false));
+        assert!(completion_matches(
+            "*-completion-b",
+            "*-completion-bash",
+            false
+        ));
         assert!(!completion_matches("pathx", "path", true));
     }
 }

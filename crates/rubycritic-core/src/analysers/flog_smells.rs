@@ -3,7 +3,9 @@
 use super::helpers::flog::Flog;
 use super::{end_progress, print_progress};
 use crate::configuration::Configuration;
-use crate::core::{Analyser, AnalysedModule, AnalysedModulesCollection, Location, Smell, SmellStatus};
+use crate::core::{
+    AnalysedModule, AnalysedModulesCollection, Analyser, Location, Smell, SmellStatus,
+};
 use crate::error::{Error, Result};
 use crate::ruby_float::round_to_integer;
 
@@ -13,7 +15,9 @@ pub struct FlogSmells {
 
 impl FlogSmells {
     pub fn new(configuration: &Configuration) -> Result<Self> {
-        Ok(FlogSmells { flog: Flog::new(configuration)? })
+        Ok(FlogSmells {
+            flog: Flog::new(configuration)?,
+        })
     }
 
     pub fn run(&mut self, analysed_modules: &mut AnalysedModulesCollection) -> Result<()> {
@@ -62,7 +66,10 @@ fn create_smell(flog: &Flog, context: &str, score: i64) -> Result<Smell> {
 /// The method's location, `"file:line"`, split on `:`.
 fn smell_locations(flog: &Flog, context: &str) -> Result<Vec<Location>> {
     let Some(line) = flog.method_locations().get(context) else {
-        return Err(Error::exception("NoMethodError", "undefined method 'split' for nil"));
+        return Err(Error::exception(
+            "NoMethodError",
+            "undefined method 'split' for nil",
+        ));
     };
     let mut fields: Vec<&str> = line.split(':').collect();
     while fields.last() == Some(&"") {

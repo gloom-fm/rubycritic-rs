@@ -36,7 +36,10 @@ impl Drop for Variable {
 /// A directory with an `hg` that records its arguments in `hg.log` and
 /// prints what `hg log` prints for a file with three changesets.
 fn fake_hg() -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("rubycritic-source-control-mercurial-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "rubycritic-source-control-mercurial-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&directory).unwrap();
     let hg = directory.join("hg");
     std::fs::write(
@@ -53,7 +56,9 @@ fn fake_hg() -> PathBuf {
 
 #[test]
 fn implements_the_basic_interface() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let directory = fake_hg();
     let original_path = std::env::var_os("PATH").unwrap_or_default();
     let mut paths = vec![directory.clone()];
@@ -62,7 +67,13 @@ fn implements_the_basic_interface() {
     let mut system = SourceControlSystem::Mercurial;
 
     assert_eq!(system.revisions_count("lib/my file.rb").unwrap(), 3);
-    assert_eq!(system.date_of_last_commit("lib/my file.rb").unwrap().as_deref(), Some("2016-09-05 11:39 +0000"));
+    assert_eq!(
+        system
+            .date_of_last_commit("lib/my file.rb")
+            .unwrap()
+            .as_deref(),
+        Some("2016-09-05 11:39 +0000")
+    );
     assert!(!system.revision().unwrap());
     assert_eq!(
         std::fs::read_to_string(directory.join("hg.log")).unwrap(),

@@ -21,7 +21,10 @@ pub fn backticks(command: &str) -> Result<Output> {
         .stderr(Stdio::inherit())
         .output()
         .map_err(|error| Error::io(&error, "rb_f_backquote", command))?;
-    Ok(Output { stdout: String::from_utf8_lossy(&output.stdout).into_owned(), success: output.status.success() })
+    Ok(Output {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        success: output.status.success(),
+    })
 }
 
 /// `TTY::Which.which(name)`: the first executable file named `name` in
@@ -32,7 +35,8 @@ pub fn which(name: &str) -> Option<String> {
     std::env::split_paths(&path).find_map(|directory| {
         let candidate = directory.join(name);
         let metadata = std::fs::metadata(&candidate).ok()?;
-        (metadata.is_file() && metadata.permissions().mode() & 0o111 != 0).then(|| candidate.to_string_lossy().into_owned())
+        (metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
+            .then(|| candidate.to_string_lossy().into_owned())
     })
 }
 
@@ -45,7 +49,9 @@ pub fn shellescape(text: &str) -> String {
     for c in text.chars() {
         match c {
             '\n' => escaped.push_str("'\n'"),
-            c if c.is_ascii_alphanumeric() || "_-.,:+/@".contains(c) || !c.is_ascii() => escaped.push(c),
+            c if c.is_ascii_alphanumeric() || "_-.,:+/@".contains(c) || !c.is_ascii() => {
+                escaped.push(c)
+            }
             c => {
                 escaped.push('\\');
                 escaped.push(c);

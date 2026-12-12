@@ -31,7 +31,10 @@ fn git_in(directory: &str, arg: &str) -> Result<Output> {
         .stderr(std::process::Stdio::inherit())
         .output()
         .map_err(|error| Error::io(&error, "rb_f_backquote", arg))?;
-    Ok(Output { stdout: String::from_utf8_lossy(&output.stdout).into_owned(), success: output.status.success() })
+    Ok(Output {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        success: output.status.success(),
+    })
 }
 
 /// `Git.supported?`: `git branch` succeeds, or a path given is inside a
@@ -40,7 +43,9 @@ pub fn supported(paths: &[String]) -> Result<bool> {
     if git("branch 2>&1")?.success {
         return Ok(true);
     }
-    Ok(paths.iter().any(|path| check_git_repository(&expand_path(path))))
+    Ok(paths
+        .iter()
+        .any(|path| check_git_repository(&expand_path(path))))
 }
 
 /// `Git.check_git_repository?(path)`: `path` or a directory above it, but
@@ -87,12 +92,18 @@ pub fn switch_branch(branch: &str) -> Result<()> {
         None => {
             let output = git("diff-index HEAD --")?;
             let chomped = chomp(&output.stdout);
-            let changes = if chomped.len() != output.stdout.len() { chomped.to_string() } else { String::new() };
+            let changes = if chomped.len() != output.stdout.len() {
+                chomped.to_string()
+            } else {
+                String::new()
+            };
             UNCOMMITTED_CHANGES.get_or_init(|| changes).clone()
         }
     };
     if !changes.is_empty() {
-        return Err(Error::Abort(format!("Uncommitted changes are present: {changes}")));
+        return Err(Error::Abort(format!(
+            "Uncommitted changes are present: {changes}"
+        )));
     }
     git(&format!("checkout {branch}"))?;
     Ok(())
@@ -101,7 +112,9 @@ pub fn switch_branch(branch: &str) -> Result<()> {
 /// `Git.modified_files`: the second field of each `git diff --name-status`
 /// line between the branches, except deletions.
 pub fn modified_files(base_branch: &str, feature_branch: &str) -> Result<Vec<String>> {
-    let output = backticks(&format!("git diff --name-status {base_branch} {feature_branch}"))?;
+    let output = backticks(&format!(
+        "git diff --name-status {base_branch} {feature_branch}"
+    ))?;
     Ok(output
         .stdout
         .split('\n')
@@ -116,11 +129,17 @@ pub fn modified_files(base_branch: &str, feature_branch: &str) -> Result<Vec<Str
 pub fn current_branch() -> Result<String> {
     let output = backticks("git branch")?;
     let Some(star) = output.stdout.find('*') else {
-        return Err(Error::exception("NoMethodError", "undefined method '[]' for nil"));
+        return Err(Error::exception(
+            "NoMethodError",
+            "undefined method '[]' for nil",
+        ));
     };
     let line = output.stdout[star..].split('\n').next().unwrap_or_default();
     let branch = line.replace("* ", "");
-    match branch.strip_suffix(')').and_then(|inner| inner.split_once("(HEAD detached at ")) {
+    match branch
+        .strip_suffix(')')
+        .and_then(|inner| inner.split_once("(HEAD detached at "))
+    {
         Some((before, commit)) => Ok(format!("{before}{commit}")),
         None => Ok(branch),
     }
@@ -136,7 +155,11 @@ pub struct Git {
 
 impl Git {
     pub fn new(paths: &[String], churn_after: Option<&str>) -> Self {
-        Git { paths: paths.to_vec(), churn_after: churn_after.map(str::to_string), churn: None }
+        Git {
+            paths: paths.to_vec(),
+            churn_after: churn_after.map(str::to_string),
+            churn: None,
+        }
     }
 
     fn churn(&mut self) -> Result<&Churn> {
@@ -209,7 +232,10 @@ impl Churn {
                 reader.process_line(line)?;
             }
         }
-        Ok(Churn { git_root, stats: reader.stats })
+        Ok(Churn {
+            git_root,
+            stats: reader.stats,
+        })
     }
 
     /// `stats(path)`: by the path as given, then relative to the git root,
@@ -249,7 +275,9 @@ pub(crate) fn current_directory() -> Result<String> {
 }
 
 fn git_log_command(git_root: &str, churn_after: Option<&str>, path: &str) -> String {
-    let after_clause = churn_after.map(|date| format!("--after='{date}' ")).unwrap_or_default();
+    let after_clause = churn_after
+        .map(|date| format!("--after='{date}' "))
+        .unwrap_or_default();
     let relative_path = make_relative_to_git_root(git_root, path);
     format!("log --all --date=iso --follow --format='format:date:%x09%ad' --name-status {after_clause}{relative_path}")
 }
@@ -258,7 +286,9 @@ fn git_log_command(git_root: &str, churn_after: Option<&str>, path: &str) -> Str
 fn make_relative_to_git_root(git_root: &str, path: &str) -> String {
     let absolute_path = expand_path(path);
     if absolute_path.starts_with(git_root) {
-        ruby_slice_from(&absolute_path, git_root.len() + 1).unwrap_or(".").to_string()
+        ruby_slice_from(&absolute_path, git_root.len() + 1)
+            .unwrap_or(".")
+            .to_string()
     } else {
         path.to_string()
     }
@@ -286,12 +316,17 @@ impl LogReader {
         while fields.last() == Some(&"") {
             fields.pop();
         }
-        let (operation, rest) = fields.split_first().map_or(("", &[][..]), |(first, rest)| (*first, rest));
+        let (operation, rest) = fields
+            .split_first()
+            .map_or(("", &[][..]), |(first, rest)| (*first, rest));
         if operation.starts_with("date:") {
             self.date = rest.first().map(|date| date.to_string());
         } else if operation.starts_with(['R', 'C']) {
             let (Some(from), Some(to)) = (rest.first(), rest.get(1)) else {
-                return Err(Error::exception("ArgumentError", "wrong number of arguments"));
+                return Err(Error::exception(
+                    "ArgumentError",
+                    "wrong number of arguments",
+                ));
             };
             self.renames.renamed(from, to);
             self.process_file(to);
@@ -319,7 +354,12 @@ impl LogReader {
         let git_path = self.git_top_level()?;
         if current_directory.len() > git_path.len() {
             let prefix = format!("{}/", basename(&current_directory));
-            return Ok(Some(filename.strip_prefix(&prefix).unwrap_or(filename).to_string()));
+            return Ok(Some(
+                filename
+                    .strip_prefix(&prefix)
+                    .unwrap_or(filename)
+                    .to_string(),
+            ));
         }
         Ok(Some(filename.to_string()))
     }
@@ -337,7 +377,10 @@ impl LogReader {
     fn process_file(&mut self, filename: &str) {
         let current = self.renames.current(filename).to_string();
         let date = self.date.clone();
-        self.stats.entry(current).or_insert(Stats { count: 0, date }).count += 1;
+        self.stats
+            .entry(current)
+            .or_insert(Stats { count: 0, date })
+            .count += 1;
     }
 }
 
@@ -363,7 +406,10 @@ mod tests {
         for line in git_log.split('\n').filter(|line| !line.is_empty()) {
             reader.process_line(line).unwrap();
         }
-        Churn { git_root: reader.git_root, stats: reader.stats }
+        Churn {
+            git_root: reader.git_root,
+            stats: reader.stats,
+        }
     }
 
     const GIT_LOG: &str = "\
@@ -431,7 +477,12 @@ A\tlib/rubycritic/report_generators/templates/smelly_line.html.erb
 
     #[test]
     fn counts_the_commits_including_the_old_name_of_a_renamed_file() {
-        assert_eq!(churn_from_log(GIT_LOG).stats("lib/rubycritic/report_generators/reporter.rb").count, 4);
+        assert_eq!(
+            churn_from_log(GIT_LOG)
+                .stats("lib/rubycritic/report_generators/reporter.rb")
+                .count,
+            4
+        );
     }
 
     #[test]
@@ -442,14 +493,20 @@ A\tlib/rubycritic/report_generators/templates/smelly_line.html.erb
     #[test]
     fn the_date_of_last_commit_is_the_latest_commit_containing_the_file() {
         assert_eq!(
-            churn_from_log(GIT_LOG).stats("lib/rubycritic/report_generators/reporter.rb").date.as_deref(),
+            churn_from_log(GIT_LOG)
+                .stats("lib/rubycritic/report_generators/reporter.rb")
+                .date
+                .as_deref(),
             Some("2014-03-19 18:17:28 +0000")
         );
     }
 
     #[test]
     fn an_uncommitted_file_has_no_date_of_last_commit() {
-        assert_eq!(churn_from_log(GIT_LOG).stats("non_existent_file").date, None);
+        assert_eq!(
+            churn_from_log(GIT_LOG).stats("non_existent_file").date,
+            None
+        );
     }
 
     #[test]
@@ -495,7 +552,10 @@ A\tlib/rubycritic/report_generators/templates/smelly_line.html.erb
         }
         assert_eq!(
             reader.stats.get("lib/new.rb"),
-            Some(&Stats { count: 3, date: Some("2024-03-01 10:00:00 +0000".to_string()) })
+            Some(&Stats {
+                count: 3,
+                date: Some("2024-03-01 10:00:00 +0000".to_string())
+            })
         );
     }
 }

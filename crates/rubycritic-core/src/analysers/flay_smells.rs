@@ -6,7 +6,7 @@ use flay_core::Flay;
 
 use super::{end_progress, helpers, print_progress};
 use crate::configuration::Configuration;
-use crate::core::{Analyser, AnalysedModulesCollection, Location, Smell, SmellStatus};
+use crate::core::{AnalysedModulesCollection, Analyser, Location, Smell, SmellStatus};
 use crate::error::Result;
 
 pub struct FlaySmells {
@@ -19,16 +19,25 @@ pub struct FlaySmells {
 impl FlaySmells {
     /// `FlaySmells.new(analysed_modules)`: runs Flay over the modules'
     /// paths.
-    pub fn new(analysed_modules: &AnalysedModulesCollection, configuration: &Configuration) -> Result<Self> {
+    pub fn new(
+        analysed_modules: &AnalysedModulesCollection,
+        configuration: &Configuration,
+    ) -> Result<Self> {
         let mut module_indexes = HashMap::new();
         let mut paths: Vec<String> = Vec::new();
         for (index, analysed_module) in analysed_modules.iter().enumerate() {
-            if module_indexes.insert(analysed_module.path().to_string(), index).is_none() {
+            if module_indexes
+                .insert(analysed_module.path().to_string(), index)
+                .is_none()
+            {
                 paths.push(analysed_module.path().to_string());
             }
         }
         let flay = helpers::flay::new(&paths, configuration)?;
-        Ok(FlaySmells { module_indexes, flay })
+        Ok(FlaySmells {
+            module_indexes,
+            flay,
+        })
     }
 
     /// `run`: a smell in each file of each duplication, and the nodes'
@@ -36,10 +45,13 @@ impl FlaySmells {
     pub fn run(&self, analysed_modules: &mut AnalysedModulesCollection) {
         for duplication in duplications(&self.flay) {
             for file in &duplication.files {
-                analysed_modules.modules[self.module_indexes[*file]].smells.push(duplication.smell.clone());
+                analysed_modules.modules[self.module_indexes[*file]]
+                    .smells
+                    .push(duplication.smell.clone());
             }
             for node in &duplication.nodes {
-                analysed_modules.modules[self.module_indexes[node.file]].duplication += node.mass as i64;
+                analysed_modules.modules[self.module_indexes[node.file]].duplication +=
+                    node.mass as i64;
             }
             print_progress();
         }
@@ -66,13 +78,20 @@ pub fn duplications(flay: &Flay) -> impl Iterator<Item = Duplication<'_>> {
             }
         }
         let smell = create_smell(flay, *structural_hash, &nodes);
-        Duplication { nodes, files, smell }
+        Duplication {
+            nodes,
+            files,
+            smell,
+        }
     })
 }
 
 fn create_smell(flay: &Flay, structural_hash: u32, nodes: &[flay_core::NodeInfo]) -> Smell {
     let mass = flay.masses()[&structural_hash] as i64;
-    let mut locations: Vec<Location> = nodes.iter().map(|node| Location::new(node.file, i64::from(node.line))).collect();
+    let mut locations: Vec<Location> = nodes
+        .iter()
+        .map(|node| Location::new(node.file, i64::from(node.line)))
+        .collect();
     locations.sort();
     Smell {
         context: similarity(flay, structural_hash).to_string(),
@@ -87,7 +106,12 @@ fn create_smell(flay: &Flay, structural_hash: u32, nodes: &[flay_core::NodeInfo]
 }
 
 fn similarity(flay: &Flay, structural_hash: u32) -> &'static str {
-    if flay.identical().get(&structural_hash).copied().unwrap_or(false) {
+    if flay
+        .identical()
+        .get(&structural_hash)
+        .copied()
+        .unwrap_or(false)
+    {
         "Identical code"
     } else {
         "Similar code"

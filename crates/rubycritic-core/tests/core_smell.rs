@@ -37,14 +37,20 @@ fn has_attribute_readers() {
 #[test]
 fn is_at_a_location_it_has() {
     let location = Location::with_line_text("./foo", "42");
-    let smell = Smell { locations: vec![location.clone()], ..smell("", Analyser::Reek) };
+    let smell = Smell {
+        locations: vec![location.clone()],
+        ..smell("", Analyser::Reek)
+    };
     assert!(smell.at_location(&location));
 }
 
 #[test]
 fn has_multiple_locations_when_it_has_more_than_one() {
     let smell = Smell {
-        locations: vec![Location::with_line_text("./foo", "42"), Location::with_line_text("./foo", "23")],
+        locations: vec![
+            Location::with_line_text("./foo", "42"),
+            Location::with_line_text("./foo", "23"),
+        ],
         ..smell("", Analyser::Reek)
     };
     assert!(smell.multiple_locations());
@@ -59,7 +65,12 @@ fn smells_with_the_same_base_attributes_are_equal() {
         ..smell("complexity", Analyser::Flog)
     };
     let smell1 = attributes.clone();
-    let smell2 = Smell { cost: 5, locations: vec![Location::new("./foo", 1)], status: SmellStatus::Old, ..attributes };
+    let smell2 = Smell {
+        cost: 5,
+        locations: vec![Location::new("./foo", 1)],
+        status: SmellStatus::Old,
+        ..attributes
+    };
     assert_eq!(smell1, smell2);
 }
 
@@ -81,10 +92,16 @@ fn doc_url_handles_multiple_word_type_names_for_reek_smells() {
 
 #[test]
 fn doc_url_handles_flay_smells() {
-    assert_eq!(smell("DuplicateCode", Analyser::Flay).doc_url(), "http://docs.seattlerb.org/flay/");
+    assert_eq!(
+        smell("DuplicateCode", Analyser::Flay).doc_url(),
+        "http://docs.seattlerb.org/flay/"
+    );
 }
 
 #[test]
 fn doc_url_handles_flog_smells() {
-    assert_eq!(smell("VeryHighComplexity", Analyser::Flog).doc_url(), "http://docs.seattlerb.org/flog/");
+    assert_eq!(
+        smell("VeryHighComplexity", Analyser::Flog).doc_url(),
+        "http://docs.seattlerb.org/flog/"
+    );
 }

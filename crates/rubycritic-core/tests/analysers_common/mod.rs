@@ -15,18 +15,24 @@ use rubycritic_core::configuration::Configuration;
 static PROCESS_STATE: Mutex<()> = Mutex::new(());
 
 pub fn lock_process_state() -> MutexGuard<'static, ()> {
-    PROCESS_STATE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+    PROCESS_STATE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 /// `PathHelper.project_path`: the RubyCritic checkout, where `test/samples`
 /// and `.reek.yml` are.
 pub fn project_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
 }
 
 /// `Config` with no options and no `.rubycritic.yml`.
 pub fn configuration() -> Configuration {
-    let options = options::parse(Vec::new(), false, Path::new("/nonexistent/.rubycritic.yml")).unwrap();
+    let options =
+        options::parse(Vec::new(), false, Path::new("/nonexistent/.rubycritic.yml")).unwrap();
     Configuration::set(&options, &project_path()).unwrap()
 }
 
@@ -63,7 +69,9 @@ impl TempDir {
             std::fs::remove_dir_all(&path).unwrap();
         }
         std::fs::create_dir_all(&path).unwrap();
-        TempDir { path: path.canonicalize().unwrap() }
+        TempDir {
+            path: path.canonicalize().unwrap(),
+        }
     }
 }
 

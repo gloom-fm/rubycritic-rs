@@ -17,8 +17,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use flay_core::process::{
-    handler_for, parse_files, process_sexp_message, skip_reason, skip_warnings, unknown_file_type_warning, Handler,
-    SkipReason, PROCESS_FUZZY_MESSAGE,
+    handler_for, parse_files, process_sexp_message, skip_reason, skip_warnings,
+    unknown_file_type_warning, Handler, SkipReason, PROCESS_FUZZY_MESSAGE,
 };
 use flay_core::{Flay, ParsedFile};
 
@@ -47,9 +47,13 @@ impl FlayResult {
     fn same_as(&self, other: &FlayResult) -> bool {
         self.duplication == other.duplication
             && self.smells.len() == other.smells.len()
-            && self.smells.iter().zip(&other.smells).all(|(smell, other_smell)| {
-                smell == other_smell && smell.locations == other_smell.locations
-            })
+            && self
+                .smells
+                .iter()
+                .zip(&other.smells)
+                .all(|(smell, other_smell)| {
+                    smell == other_smell && smell.locations == other_smell.locations
+                })
     }
 }
 
@@ -120,7 +124,12 @@ impl WorkspaceFlay {
         let empty = FlayResult::default();
         let changed = paths
             .into_iter()
-            .filter(|path| !results.get(*path).unwrap_or(&empty).same_as(self.results.get(*path).unwrap_or(&empty)))
+            .filter(|path| {
+                !results
+                    .get(*path)
+                    .unwrap_or(&empty)
+                    .same_as(self.results.get(*path).unwrap_or(&empty))
+            })
             .cloned()
             .collect();
         self.results = results;
@@ -131,11 +140,18 @@ impl WorkspaceFlay {
     /// once, without the files `.flayignore` lists. The files
     /// `AllSmells: Exclude` lists have no module, so they are not among them.
     fn flay_files(&self) -> Result<Vec<String>> {
-        let source_locator =
-            source_locator_without_excluded_files(&self.paths, &self.source_locator_options, &self.smell_settings)?;
+        let source_locator = source_locator_without_excluded_files(
+            &self.paths,
+            &self.source_locator_options,
+            &self.smell_settings,
+        )?;
         let mut seen = HashSet::new();
-        let paths: Vec<String> =
-            source_locator.pathnames().iter().filter(|path| seen.insert(path.as_str())).cloned().collect();
+        let paths: Vec<String> = source_locator
+            .pathnames()
+            .iter()
+            .filter(|path| seen.insert(path.as_str()))
+            .cloned()
+            .collect();
         path_expander::filter_files(paths, Path::new(DEFAULT_IGNORE))
             .map_err(|error| Error::io(&error, "rb_sysopen", DEFAULT_IGNORE))
     }
@@ -156,14 +172,19 @@ impl WorkspaceFlay {
                 let message = match reason {
                     SkipReason::ProcessSexp => process_sexp_message(&self.ruby_version),
                     SkipReason::ProcessFuzzy => PROCESS_FUZZY_MESSAGE.to_string(),
-                    SkipReason::Unreadable(message) | SkipReason::SyntaxError(message) => message.to_string(),
+                    SkipReason::Unreadable(message) | SkipReason::SyntaxError(message) => {
+                        message.to_string()
+                    }
                     SkipReason::Raised(exception) => exception.message.clone(),
                 };
                 for warning in skip_warnings(path, &message) {
                     eprintln!("{warning}");
                 }
             }
-            parsed.insert(path.clone(), filtered_file.map(|filtered_file| filtered_file.parsed));
+            parsed.insert(
+                path.clone(),
+                filtered_file.map(|filtered_file| filtered_file.parsed),
+            );
         }
         Ok(parsed)
     }
@@ -173,7 +194,11 @@ impl WorkspaceFlay {
     fn analyse(&self) -> HashMap<String, FlayResult> {
         let mut flay = Flay::new();
         let options = flay_options(&self.smell_settings);
-        for parsed_file in self.parsed_files.iter().filter_map(|(_, parsed_file)| parsed_file.clone()) {
+        for parsed_file in self
+            .parsed_files
+            .iter()
+            .filter_map(|(_, parsed_file)| parsed_file.clone())
+        {
             flay.process_parsed(parsed_file, options);
         }
         flay.analyze(false);
@@ -181,10 +206,17 @@ impl WorkspaceFlay {
         let mut results: HashMap<String, FlayResult> = HashMap::new();
         for duplication in duplications(&flay) {
             for file in &duplication.files {
-                results.entry(file.to_string()).or_default().smells.push(duplication.smell.clone());
+                results
+                    .entry(file.to_string())
+                    .or_default()
+                    .smells
+                    .push(duplication.smell.clone());
             }
             for node in &duplication.nodes {
-                results.entry(node.file.to_string()).or_default().duplication += node.mass as i64;
+                results
+                    .entry(node.file.to_string())
+                    .or_default()
+                    .duplication += node.mass as i64;
             }
         }
         results

@@ -27,7 +27,10 @@ fn marks_old_smells() {
 
 #[test]
 fn marks_new_smells() {
-    let mut smell = Smell { status: SmellStatus::Old, ..smell() };
+    let mut smell = Smell {
+        status: SmellStatus::Old,
+        ..smell()
+    };
     smells_status_setter::set(&[], &mut [&mut smell]);
     assert_eq!(smell.status, SmellStatus::New);
 }

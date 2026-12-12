@@ -50,7 +50,12 @@ impl BufferAnalyser {
     /// Returns `None` when Prism reports a parse error, or when
     /// `AllSmells: Exclude` lists `path`, as `analysers::run` gives such a
     /// file no module.
-    pub fn analyse(&mut self, path: &str, source: &[u8], flay_result: FlayResult) -> Result<Option<AnalysedModule>> {
+    pub fn analyse(
+        &mut self,
+        path: &str,
+        source: &[u8],
+        flay_result: FlayResult,
+    ) -> Result<Option<AnalysedModule>> {
         if file_excluded(&self.smell_settings, path) {
             return Ok(None);
         }
@@ -64,7 +69,9 @@ impl BufferAnalyser {
 
         let mut analysed_module = AnalysedModule::new(path);
         analysed_module.smells = flay_result.smells;
-        analysed_module.smells.extend(flog_smells::smells(&self.flog)?);
+        analysed_module
+            .smells
+            .extend(flog_smells::smells(&self.flog)?);
         analysed_module.smells.extend(reek_smells);
         drop_disabled_smells(&mut analysed_module, source, &self.smell_settings)?;
         analysed_module.complexity = round(self.flog.total_score(), 2);

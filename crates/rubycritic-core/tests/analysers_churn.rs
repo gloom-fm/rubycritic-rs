@@ -37,14 +37,26 @@ fn analyse_a_file_with_one_commit() -> AnalysedModule {
     let _lock = lock_process_state();
     let repository = TempDir::new("churn");
     git(&repository.path, &["init", "--quiet"]);
-    std::fs::write(repository.path.join("path_to_some_file.rb"), "class Foo\nend\n").unwrap();
+    std::fs::write(
+        repository.path.join("path_to_some_file.rb"),
+        "class Foo\nend\n",
+    )
+    .unwrap();
     git(&repository.path, &["add", "path_to_some_file.rb"]);
-    git(&repository.path, &["commit", "--quiet", "--message", "Add a file"]);
+    git(
+        &repository.path,
+        &["commit", "--quiet", "--message", "Add a file"],
+    );
     let _working_directory = WorkingDirectory::change_to(&repository.path);
 
     let mut configuration = configuration();
-    configuration.source_control_system = Some(SourceControlSystem::Git(Git::new(&configuration.paths, None)));
-    let mut analysed_modules = AnalysedModulesCollection { modules: vec![AnalysedModule::new("path_to_some_file.rb")] };
+    configuration.source_control_system = Some(SourceControlSystem::Git(Git::new(
+        &configuration.paths,
+        None,
+    )));
+    let mut analysed_modules = AnalysedModulesCollection {
+        modules: vec![AnalysedModule::new("path_to_some_file.rb")],
+    };
     churn::run(&mut analysed_modules, &mut configuration).unwrap();
     analysed_modules.modules.remove(0)
 }
@@ -56,5 +68,8 @@ fn calculates_the_churn_of_a_file() {
 
 #[test]
 fn determines_the_date_of_the_last_commit_of_a_file() {
-    assert_eq!(analyse_a_file_with_one_commit().committed_at.as_deref(), Some("2013-10-09 12:52:49 +0100"));
+    assert_eq!(
+        analyse_a_file_with_one_commit().committed_at.as_deref(),
+        Some("2013-10-09 12:52:49 +0100")
+    );
 }

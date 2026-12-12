@@ -31,7 +31,10 @@ impl Drop for CurrentDirectory {
 
 /// A new temporary directory, outside any git repository.
 fn directory(name: &str) -> PathBuf {
-    let directory = std::env::temp_dir().join(format!("rubycritic-source-control-base-{name}-{}", std::process::id()));
+    let directory = std::env::temp_dir().join(format!(
+        "rubycritic-source-control-base-{name}-{}",
+        std::process::id()
+    ));
     if directory.exists() {
         std::fs::remove_dir_all(&directory).unwrap();
     }
@@ -41,7 +44,9 @@ fn directory(name: &str) -> PathBuf {
 
 #[test]
 fn create_makes_the_supported_source_control_system() {
-    let _lock = CURRENT_DIRECTORY.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = CURRENT_DIRECTORY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let outside = directory("outside");
     let repository = directory("repository");
     let status = Command::new("git")
@@ -53,7 +58,8 @@ fn create_makes_the_supported_source_control_system() {
     assert!(status.success());
     let current_directory = CurrentDirectory::change_to(&outside);
 
-    let system = SourceControlSystem::create(&[repository.to_string_lossy().into_owned()], None).unwrap();
+    let system =
+        SourceControlSystem::create(&[repository.to_string_lossy().into_owned()], None).unwrap();
 
     assert!(matches!(system, SourceControlSystem::Git(_)), "{system:?}");
     drop(current_directory);
@@ -63,7 +69,9 @@ fn create_makes_the_supported_source_control_system() {
 
 #[test]
 fn create_makes_a_double_without_a_source_control_system() {
-    let _lock = CURRENT_DIRECTORY.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = CURRENT_DIRECTORY
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let outside = directory("double");
     std::env::remove_var("P4CLIENT");
     let current_directory = CurrentDirectory::change_to(&outside);

@@ -8,7 +8,9 @@ use rubycritic_core::ruby_file::glob;
 
 #[test]
 fn creates_a_report_file_with_json_data_inside() {
-    let _lock = ENVIRONMENT.lock().unwrap_or_else(|error| error.into_inner());
+    let _lock = ENVIRONMENT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let directory = project_copy("generators-json-report");
     let current_directory = CurrentDirectory::change_to(&directory);
     let mut sample_files = glob("test/samples/**/*.rb");
@@ -18,7 +20,8 @@ fn creates_a_report_file_with_json_data_inside() {
     json_report::generate_report(&analysed_modules, &configuration).unwrap();
 
     let data: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string("test/samples/report.json").unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string("test/samples/report.json").unwrap())
+            .unwrap();
     let mut analysed_files: Vec<String> = data["analysed_modules"]
         .as_array()
         .unwrap()
