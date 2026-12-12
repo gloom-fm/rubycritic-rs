@@ -16,10 +16,12 @@ copies of upstream): one page per smell, named `<SmellType>.md` after
   for Markdown apply.
 
 The registry in `src/docs.rs` wires smell type to pages and its tests
-enforce the rules above for every page it serves. Until a smell's pages are
-written, `smell_page` returns `None` and hover falls back to a link, so
-write the next pair in this directory and add its `include_str!` entries to
-`REGISTRY`.
+enforce the rules above for every page it serves. Every detector in
+`reek_core::detectors::DETECTORS` has its pair; to add a new detector's
+pages, write them here and add the `include_str!` entries to `REGISTRY`.
 
-The unmodified copies of Reek 6.5.0's `docs/` stay in `src/reek_docs/` as
-the upstream reference these pages restate; see that directory's README.
+Reek's own documentation, how Reek's pages are licensed, and how similar
+docs in `RuboCop` are ordered are no longer kept here; attribute the
+restatements to [Reek](https://github.com/troessner/reek/blob/v6.5.0/docs/)'s
+markdown the same way, and prefer this README's rules over any of its
+copies as the reference these pages restate.

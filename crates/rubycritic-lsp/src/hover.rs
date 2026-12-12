@@ -81,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reek_smell_without_a_written_page_links_to_its_documentation() {
+    fn a_reek_smell_shows_its_message_then_its_page() {
         let analysed_module = AnalysedModule {
             smells: vec![smell(
                 2,
@@ -96,7 +96,10 @@ mod tests {
 
         assert_eq!(
             value,
-            "- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\nDocumentation: [https://github.com/troessner/reek/blob/master/docs/Irresponsible-Module.md](https://github.com/troessner/reek/blob/master/docs/Irresponsible-Module.md)"
+            format!(
+                "- (IrresponsibleModule) Foo has no descriptive comment\n\n---\n\n{}",
+                docs::smell_page("IrresponsibleModule").unwrap()
+            )
         );
     }
 
@@ -167,9 +170,10 @@ mod tests {
             "{}",
             sections[1]
         );
-        assert_eq!(
-            sections[2],
-            "Documentation: [https://github.com/troessner/reek/blob/master/docs/Utility-Function.md](https://github.com/troessner/reek/blob/master/docs/Utility-Function.md)"
+        assert!(
+            sections[2].starts_with("A Utility Function is an instance method"),
+            "{}",
+            sections[2]
         );
     }
 

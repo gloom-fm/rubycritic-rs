@@ -2,18 +2,12 @@
 //! RubyCritic's smells as diagnostics, the module's rating as a code lens,
 //! and each smell's documentation on hover, while a Ruby file is being
 //! edited.
-//!
-//! Reek's smells get the authored pages in `docs/` (hover, remediation);
-//! `reek_docs/` holds the unmodified upstream copies.
 
 mod code_lens;
 mod diagnostics;
 mod docs;
 mod file_uri;
 mod hover;
-// The unmodified upstream copies, kept as the reference `docs/` restate.
-#[allow(dead_code)]
-mod reek_docs;
 mod server;
 
 use std::process::ExitCode;

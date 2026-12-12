@@ -1,5 +1,5 @@
 A Nil Check is a type check. Failures of Nil Check violate the
-["tell, don't ask"](http://robots.thoughtbot.com/tell-dont-ask) principle.
+["tell, don't ask"](https://robots.thoughtbot.com/tell-dont-ask) principle.
 Type checks like this often mask bigger problems in the source code, such
 as not using OOP and polymorphism when you should.
 
