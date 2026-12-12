@@ -3,6 +3,7 @@
 //! and each smell's documentation on hover, while a Ruby file is being
 //! edited.
 
+mod code_action;
 mod code_lens;
 mod diagnostics;
 mod docs;

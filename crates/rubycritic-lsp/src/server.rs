@@ -9,11 +9,14 @@ use lsp_types::notification::{
     DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, DidSaveTextDocument,
     Notification as _, PublishDiagnostics, ShowMessage,
 };
-use lsp_types::request::{CodeLensRefresh, CodeLensRequest, HoverRequest, Request as _};
+use lsp_types::request::{
+    CodeActionRequest, CodeLensRefresh, CodeLensRequest, HoverRequest, Request as _,
+};
 use lsp_types::{
-    CodeLens, CodeLensOptions, CodeLensParams, DidChangeTextDocumentParams,
-    DidCloseTextDocumentParams, DidOpenTextDocumentParams, DidSaveTextDocumentParams, Hover,
-    HoverParams, HoverProviderCapability, InitializeParams, InitializeResult, MessageType,
+    CodeActionOrCommand, CodeActionParams, CodeActionProviderCapability, CodeLens, CodeLensOptions,
+    CodeLensParams, DidChangeTextDocumentParams, DidCloseTextDocumentParams,
+    DidOpenTextDocumentParams, DidSaveTextDocumentParams, Hover, HoverParams,
+    HoverProviderCapability, InitializeParams, InitializeResult, MessageType,
     PublishDiagnosticsParams, SaveOptions, ServerCapabilities, ServerInfo, ShowMessageParams,
     TextDocumentSyncCapability, TextDocumentSyncKind, TextDocumentSyncOptions,
     TextDocumentSyncSaveOptions, Uri,
@@ -25,7 +28,7 @@ use rubycritic_core::core::AnalysedModule;
 use rubycritic_core::ruby_file::cleanpath;
 use rubycritic_core::workspace_flay::WorkspaceFlay;
 
-use crate::{code_lens, diagnostics, file_uri, hover};
+use crate::{code_action, code_lens, diagnostics, file_uri, hover};
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -125,7 +128,9 @@ impl Server {
     /// module, or no lenses before a text of the buffer has parsed.
     /// `textDocument/hover` answers the documentation of the smells in the
     /// buffer's last module whose diagnostics are on the hovered line, or
-    /// `null` when there are none. Any other request is `MethodNotFound`.
+    /// `null` when there are none. `textDocument/codeAction` answers a
+    /// side-comment quick fix per smell on the requested lines. Any other
+    /// request is `MethodNotFound`.
     fn handle_request(&self, connection: &Connection, request: Request) -> Result<(), BoxError> {
         let response = match request.method.as_str() {
             CodeLensRequest::METHOD => {
@@ -150,6 +155,30 @@ impl Server {
                         hover::hover(analysed_module, position.position.line)
                     });
                 Response::new_ok(request.id, hover)
+            }
+            CodeActionRequest::METHOD => {
+                let params: CodeActionParams = serde_json::from_value(request.params)?;
+                let uri = params.text_document.uri.clone();
+                let actions: Vec<CodeActionOrCommand> = self
+                    .buffers
+                    .get(uri.as_str())
+                    .and_then(|buffer| {
+                        buffer
+                            .analysed_module
+                            .as_ref()
+                            .map(|module| (buffer, module))
+                    })
+                    .map(|(buffer, analysed_module)| {
+                        code_action::actions(
+                            analysed_module,
+                            &buffer.text,
+                            &self.root,
+                            &uri,
+                            params.range,
+                        )
+                    })
+                    .unwrap_or_default();
+                Response::new_ok(request.id, actions)
             }
             method => Response::new_err(
                 request.id,
@@ -327,6 +356,7 @@ fn initialize_result() -> InitializeResult {
             code_lens_provider: Some(CodeLensOptions {
                 resolve_provider: Some(false),
             }),
+            code_action_provider: Some(CodeActionProviderCapability::Simple(true)),
             hover_provider: Some(HoverProviderCapability::Simple(true)),
             ..ServerCapabilities::default()
         },
