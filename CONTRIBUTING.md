@@ -39,6 +39,13 @@ changes are published to crates.io, raise the versions in `Cargo.toml`'s
 `[workspace.dependencies]` if needed, remove the file and run
 `cargo update -p flay-core -p flog-core -p reek-core`.
 
+## Releasing
+
+Cutting and publishing a release — the version sites, the crates.io and
+RubyGems ordering, the `rubycritic.nvim` tag, and what to do when a
+release goes wrong — is documented in [`docs/releasing.md`](docs/releasing.md).
+The project's version and the plugin's release tag move together.
+
 ## Reporting a bug
 
 Search the [issues](https://github.com/gloom-fm/rubycritic-rs/issues)

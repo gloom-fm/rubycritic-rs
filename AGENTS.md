@@ -31,7 +31,7 @@ parity/check.sh coverage           # substring filter over the case list, not a 
 Gem packaging (CI job `gem`): `gem build rubycritic-rs.gemspec` then
 `gem install --local rubycritic-rs-*.gem`; `ext/rubycritic/extconf.rb`
 generates a Makefile that runs `cargo build --release --locked` for both
-binaries.
+binaries. Releases follow `docs/releasing.md`.
 
 ## Layout and data flow
 
